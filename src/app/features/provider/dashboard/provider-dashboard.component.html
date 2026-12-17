@@ -1,6 +1,8 @@
 <div class="page-header">
-  <h1>Provider Dashboard</h1>
-  <p class="subtitle">Manage patient visits and claims</p>
+  <div>
+    <h1>Provider Dashboard</h1>
+    <p class="subtitle">Manage patient visits and claims</p>
+  </div>
 </div>
 
 @if (loading) {
@@ -11,10 +13,10 @@
     <app-stat-card label="Claims in review" [value]="reviewCount" icon="📋" accent="info" />
   </div>
 
-  <div class="card" style="margin-top: 1.5rem;">
+  <div class="card stack-card">
     <div class="card-header"><h3>Workflow</h3></div>
     <div class="card-body">
-      <ol style="line-height: 2; color: #475569;">
+      <ol class="workflow-list">
         <li><a routerLink="/portal/provider/treatments/new">New patient check-in</a> — eligibility and coverage only</li>
         <li>Continue visit — creates an open check-in. Add doctor, reference, services, and files when they are known</li>
         <li>Complete visit — sends the claim for review</li>
@@ -23,7 +25,3 @@
     </div>
   </div>
 }
-
-<style>
-  .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
-</style>

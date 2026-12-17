@@ -1,32 +1,28 @@
-// ClaimItMed Health Theme — Design Tokens
+// ClaimItMed — clinical operations design tokens
 
-// Primary palette — medical teal
-$color-primary-50: #e6f7f5;
-$color-primary-100: #b3e8e1;
-$color-primary-200: #80d9cd;
-$color-primary-300: #4dcab9;
-$color-primary-400: #26bfaa;
-$color-primary-500: #0d9488;
-$color-primary-600: #0b7a70;
-$color-primary-700: #086058;
-$color-primary-800: #064640;
-$color-primary-900: #032c28;
+$color-primary-50: #e8f6f4;
+$color-primary-100: #c7ebe6;
+$color-primary-200: #98d8d0;
+$color-primary-300: #5cbdb3;
+$color-primary-400: #2ea89d;
+$color-primary-500: #0f766e;
+$color-primary-600: #0d645e;
+$color-primary-700: #0b4f4b;
+$color-primary-800: #0a3c39;
+$color-primary-900: #072826;
 
-// Secondary — calm blue
-$color-secondary-500: #0284c7;
-$color-secondary-600: #0369a1;
+$color-secondary-500: #0e7490;
+$color-secondary-600: #155e75;
 
-// Semantic colors
-$color-success: #059669;
-$color-warning: #d97706;
-$color-error: #dc2626;
-$color-info: #2563eb;
+$color-success: #047857;
+$color-warning: #b45309;
+$color-error: #b91c1c;
+$color-info: #1d4ed8;
 
-// Neutrals
 $color-white: #ffffff;
-$color-gray-50: #f8fafc;
-$color-gray-100: #f1f5f9;
-$color-gray-200: #e2e8f0;
+$color-gray-50: #f6f8fa;
+$color-gray-100: #eef2f5;
+$color-gray-200: #e2e8ef;
 $color-gray-300: #cbd5e1;
 $color-gray-400: #94a3b8;
 $color-gray-500: #64748b;
@@ -35,17 +31,15 @@ $color-gray-700: #334155;
 $color-gray-800: #1e293b;
 $color-gray-900: #0f172a;
 
-// Typography
-$font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+$font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
 $font-size-xs: 0.75rem;
-$font-size-sm: 0.875rem;
-$font-size-base: 1rem;
-$font-size-lg: 1.125rem;
+$font-size-sm: 0.8125rem;
+$font-size-base: 0.9375rem;
+$font-size-lg: 1.0625rem;
 $font-size-xl: 1.25rem;
 $font-size-2xl: 1.5rem;
-$font-size-3xl: 1.875rem;
+$font-size-3xl: 1.75rem;
 
-// Spacing
 $spacing-xs: 0.25rem;
 $spacing-sm: 0.5rem;
 $spacing-md: 1rem;
@@ -53,16 +47,64 @@ $spacing-lg: 1.5rem;
 $spacing-xl: 2rem;
 $spacing-2xl: 3rem;
 
-// Borders & shadows
 $radius-sm: 0.375rem;
 $radius-md: 0.5rem;
 $radius-lg: 0.75rem;
 $radius-xl: 1rem;
-$shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-$shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-$shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.12);
 
-// Layout
-$sidebar-width: 260px;
-$header-height: 64px;
-$max-content-width: 1200px;
+$shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+$shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+$shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.08);
+
+$sidebar-width: 248px;
+$header-height: 56px;
+$max-content-width: 1280px;
+
+:root {
+  --color-brand: #{$color-primary-500};
+  --color-brand-hover: #{$color-primary-600};
+  --color-brand-soft: #{$color-primary-50};
+  --color-brand-ink: #{$color-primary-700};
+  --color-cyan: #{$color-secondary-500};
+
+  --color-bg: #f3f6f8;
+  --color-surface: #{$color-white};
+  --color-surface-muted: #{$color-gray-50};
+  --color-border: #{$color-gray-200};
+  --color-border-strong: #{$color-gray-300};
+  --color-text: #{$color-gray-800};
+  --color-text-muted: #{$color-gray-500};
+  --color-text-strong: #{$color-gray-900};
+  --color-sidebar: #0d1b24;
+  --color-sidebar-text: #c5d0d8;
+  --color-sidebar-muted: #8aa0ad;
+  --color-sidebar-hover: rgba(255, 255, 255, 0.06);
+  --color-sidebar-active: rgba(45, 212, 191, 0.14);
+  --color-sidebar-active-text: #99f6e4;
+
+  --color-success: #{$color-success};
+  --color-warning: #{$color-warning};
+  --color-danger: #{$color-error};
+  --color-info: #{$color-info};
+
+  --status-neutral-bg: #f1f5f9;
+  --status-neutral-fg: #475569;
+  --status-info-bg: #e0f2fe;
+  --status-info-fg: #075985;
+  --status-warn-bg: #fef3c7;
+  --status-warn-fg: #92400e;
+  --status-ok-bg: #d1fae5;
+  --status-ok-fg: #065f46;
+  --status-danger-bg: #fee2e2;
+  --status-danger-fg: #991b1b;
+  --status-paid-bg: #ccfbf1;
+  --status-paid-fg: #0f766e;
+
+  --radius-sm: #{$radius-sm};
+  --radius-md: #{$radius-md};
+  --radius-lg: #{$radius-lg};
+  --shadow-sm: #{$shadow-sm};
+  --shadow-md: #{$shadow-md};
+  --space-page: 1.75rem;
+  --font-numeric: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}

@@ -5,7 +5,7 @@ import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { PolicyApiService } from '../../../core/services/policy-api.service';
 import { DebouncedSearchService } from '../../../core/services/debounced-search.service';
-import { PolicyListItem } from '../../../core/models';
+import { Benefit, PolicyListItem } from '../../../core/models';
 import { CoverageLimitModel, CoverageScope, PolicyNetworkType } from '../../../core/models/enums';
 import { LoadingSpinnerComponent } from '../../components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../components/empty-state/empty-state.component';
@@ -64,8 +64,10 @@ export class PolicyListComponent implements OnInit, OnDestroy {
   creatingPolicy = false;
   createErrorMessage = '';
   readonly policyStatuses = ['ACTIVE', 'INACTIVE', 'EXPIRED'];
-  readonly coverageLimitModels = [CoverageLimitModel.PER_BENEFIT, CoverageLimitModel.POLICY_WALLET];
   readonly coverageScopes = [CoverageScope.INDIVIDUAL, CoverageScope.FAMILY, CoverageScope.ALL];
+  benefits: Benefit[] = [];
+  selectedAddOnIds = new Set<string>();
+  moduleLimits: Record<string, number | null> = {};
   readonly policyNetworkTypes = [
     PolicyNetworkType.IN_NETWORK,
     PolicyNetworkType.OUT_OF_NETWORK,
@@ -81,9 +83,10 @@ export class PolicyListComponent implements OnInit, OnDestroy {
     expiryDate: [''],
     status: ['ACTIVE', Validators.required],
     insuranceCompanyId: [''],
-    coverageLimitModel: [CoverageLimitModel.PER_BENEFIT, Validators.required],
-    annualLimit: [null as number | null],
-    coverageScope: [''],
+    coverageLimitModel: [CoverageLimitModel.PER_BENEFIT],
+    maxPrincipalAge: [65 as number | null],
+    memberSharePercent: [10 as number | null],
+    creditCutoffPercent: [75 as number | null],
     networkType: [PolicyNetworkType.IN_NETWORK, Validators.required],
   });
 
@@ -93,6 +96,7 @@ export class PolicyListComponent implements OnInit, OnDestroy {
       insurerId: this.insuranceCompanyId,
     });
     this.loadPolicies();
+    this.loadBenefits();
   }
 
   ngOnDestroy(): void {
@@ -129,25 +133,43 @@ export class PolicyListComponent implements OnInit, OnDestroy {
     return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
-  isWalletCreate(): boolean {
-    return this.createForm.controls.coverageLimitModel.value === CoverageLimitModel.POLICY_WALLET;
+  coreBenefits(): Benefit[] {
+    return this.benefits.filter((benefit) => benefit.moduleKind === 'CORE');
   }
 
-  onCreateModelChange(): void {
-    const isWallet = this.isWalletCreate();
-    const annualLimit = this.createForm.controls.annualLimit;
-    const coverageScope = this.createForm.controls.coverageScope;
-    if (isWallet) {
-      annualLimit.setValidators([Validators.required, Validators.min(0)]);
-      coverageScope.setValidators([Validators.required]);
+  addOnBenefits(): Benefit[] {
+    return this.benefits.filter((benefit) => benefit.moduleKind !== 'CORE');
+  }
+
+  isAddOnSelected(benefitId: string): boolean {
+    return this.selectedAddOnIds.has(benefitId);
+  }
+
+  toggleAddOn(benefitId: string, checked: boolean): void {
+    const next = new Set(this.selectedAddOnIds);
+    if (checked) {
+      next.add(benefitId);
     } else {
-      annualLimit.clearValidators();
-      coverageScope.clearValidators();
-      annualLimit.setValue(null);
-      coverageScope.setValue('');
+      next.delete(benefitId);
     }
-    annualLimit.updateValueAndValidity();
-    coverageScope.updateValueAndValidity();
+    this.selectedAddOnIds = next;
+  }
+
+  setModuleLimit(benefitId: string, value: string): void {
+    this.moduleLimits[benefitId] = value === '' ? null : Number(value);
+  }
+
+  private loadBenefits(): void {
+    this.api.listBenefits().subscribe({
+      next: (benefits) => {
+        this.benefits = benefits;
+        for (const benefit of benefits) {
+          if (this.moduleLimits[benefit.id] === undefined) {
+            this.moduleLimits[benefit.id] = benefit.moduleKind === 'CORE' ? 300000 : null;
+          }
+        }
+      },
+    });
   }
 
   toggleCreateForm(): void {
@@ -163,11 +185,12 @@ export class PolicyListComponent implements OnInit, OnDestroy {
         status: 'ACTIVE',
         insuranceCompanyId: this.insuranceCompanyId ?? '',
         coverageLimitModel: CoverageLimitModel.PER_BENEFIT,
-        annualLimit: null,
-        coverageScope: '',
+        maxPrincipalAge: 65,
+        memberSharePercent: 10,
+        creditCutoffPercent: 75,
         networkType: PolicyNetworkType.IN_NETWORK,
       });
-      this.onCreateModelChange();
+      this.selectedAddOnIds = new Set();
     }
   }
 
@@ -178,6 +201,11 @@ export class PolicyListComponent implements OnInit, OnDestroy {
     }
 
     const value = this.createForm.getRawValue();
+    const modules = this.buildCreateModules();
+    if (!modules) {
+      this.createErrorMessage = 'Basic cover and a valid cap are required. Add-on caps cannot exceed Basic.';
+      return;
+    }
     this.creatingPolicy = true;
     this.createErrorMessage = '';
 
@@ -189,10 +217,12 @@ export class PolicyListComponent implements OnInit, OnDestroy {
       expiryDate: value.expiryDate || undefined,
       status: value.status || 'ACTIVE',
       insuranceCompanyId: value.insuranceCompanyId || undefined,
-      coverageLimitModel: value.coverageLimitModel || CoverageLimitModel.PER_BENEFIT,
-      annualLimit: value.annualLimit ?? undefined,
-      coverageScope: value.coverageScope || undefined,
+      coverageLimitModel: CoverageLimitModel.PER_BENEFIT,
+      maxPrincipalAge: value.maxPrincipalAge ?? undefined,
+      memberSharePercent: value.memberSharePercent ?? undefined,
+      creditCutoffPercent: value.creditCutoffPercent ?? undefined,
       networkType: value.networkType || PolicyNetworkType.IN_NETWORK,
+      modules,
     }).subscribe({
       next: () => {
         this.creatingPolicy = false;
@@ -208,6 +238,31 @@ export class PolicyListComponent implements OnInit, OnDestroy {
 
   reload(): void {
     this.loadPolicies();
+  }
+
+  private buildCreateModules(): { benefitId: string; annualLimit: number }[] | null {
+    const modules: { benefitId: string; annualLimit: number }[] = [];
+    let basicLimit = 0;
+    for (const benefit of this.coreBenefits()) {
+      const limit = Number(this.moduleLimits[benefit.id] ?? 0);
+      if (!limit || limit < 0) {
+        return null;
+      }
+      basicLimit += limit;
+      modules.push({ benefitId: benefit.id, annualLimit: limit });
+    }
+    if (modules.length === 0) {
+      return null;
+    }
+    for (const benefit of this.addOnBenefits()) {
+      if (!this.selectedAddOnIds.has(benefit.id)) continue;
+      const limit = Number(this.moduleLimits[benefit.id] ?? 0);
+      if (!limit || limit < 0 || limit > basicLimit) {
+        return null;
+      }
+      modules.push({ benefitId: benefit.id, annualLimit: limit });
+    }
+    return modules;
   }
 
   private loadPolicies(): void {

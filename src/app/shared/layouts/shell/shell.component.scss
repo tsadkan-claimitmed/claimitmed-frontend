@@ -1,6 +1,6 @@
 @use 'styles/variables' as *;
 
-$sidebar-collapsed-width: 76px;
+$sidebar-collapsed-width: 72px;
 
 .shell {
   display: flex;
@@ -9,8 +9,7 @@ $sidebar-collapsed-width: 76px;
 
 .sidebar {
   width: $sidebar-width;
-  background: $color-white;
-  border-right: 1px solid $color-gray-200;
+  background: var(--color-sidebar);
   display: flex;
   flex-direction: column;
   position: fixed;
@@ -25,41 +24,51 @@ $sidebar-collapsed-width: 76px;
 .sidebar-header {
   display: flex;
   align-items: center;
-  gap: $spacing-sm;
-  padding: $spacing-lg;
-  border-bottom: 1px solid $color-gray-200;
-  min-height: 72px;
+  gap: 0.7rem;
+  padding: 1.05rem 1rem;
+  min-height: 64px;
+}
 
-  .logo-icon {
-    font-size: 1.75rem;
-    flex-shrink: 0;
-  }
+.logo-mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(145deg, #2dd4bf, #0f766e);
+  color: white;
+  font-size: 0.85rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
 
-  .sidebar-brand {
-    min-width: 0;
-    overflow: hidden;
-    transition: opacity 0.15s ease;
-  }
+.sidebar-brand {
+  min-width: 0;
+  overflow: hidden;
+  transition: opacity 0.15s ease;
+}
 
-  .app-name {
-    font-size: $font-size-lg;
-    margin: 0;
-    line-height: 1.2;
-    white-space: nowrap;
-  }
+.app-name {
+  font-size: 0.95rem;
+  margin: 0;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #f8fafc;
+  letter-spacing: -0.02em;
+}
 
-  .portal-label {
-    display: block;
-    font-size: $font-size-xs;
-    color: $color-primary-600;
-    font-weight: 500;
-    white-space: nowrap;
-  }
+.portal-label {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--color-sidebar-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  margin-top: 0.15rem;
 }
 
 .sidebar-nav {
   flex: 1;
-  padding: $spacing-md;
+  padding: 0.5rem 0.65rem;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -67,33 +76,32 @@ $sidebar-collapsed-width: 76px;
 .nav-item {
   display: flex;
   align-items: center;
-  gap: $spacing-sm;
-  padding: $spacing-sm $spacing-md;
+  gap: 0.65rem;
+  padding: 0.5rem 0.7rem;
   margin-bottom: 2px;
-  border-radius: $radius-md;
-  color: $color-gray-600;
+  border-radius: 0.5rem;
+  color: var(--color-sidebar-text);
   text-decoration: none;
-  font-size: $font-size-sm;
+  font-size: 0.8125rem;
   font-weight: 500;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.12s, color 0.12s;
 
   &:hover {
-    background: $color-gray-100;
-    color: $color-gray-800;
+    background: var(--color-sidebar-hover);
+    color: #fff;
     text-decoration: none;
   }
 
   &.active {
-    background: $color-primary-50;
-    color: $color-primary-700;
+    background: var(--color-sidebar-active);
+    color: var(--color-sidebar-active-text);
   }
 }
 
 .nav-icon {
-  font-size: 1.1rem;
-  width: 1.5rem;
-  text-align: center;
+  width: 1.25rem;
   flex-shrink: 0;
+  color: inherit;
 }
 
 .nav-label {
@@ -104,37 +112,38 @@ $sidebar-collapsed-width: 76px;
 }
 
 .sidebar-footer {
-  padding: $spacing-md $spacing-lg;
-  border-top: 1px solid $color-gray-200;
+  padding: 0.85rem 0.75rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .user-info {
-  margin-bottom: $spacing-sm;
+  margin-bottom: 0.6rem;
   overflow: hidden;
   transition: opacity 0.15s ease;
+  padding: 0 0.2rem;
 
   .user-phone,
   .user-email {
     display: block;
-    font-size: $font-size-xs;
-    color: $color-gray-700;
+    font-size: 0.75rem;
+    color: #e2e8f0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .user-email {
-    color: $color-gray-500;
+    color: var(--color-sidebar-muted);
     margin-top: 2px;
   }
 
   .user-role {
     display: block;
-    margin-top: $spacing-xs;
-    font-size: 0.65rem;
-    color: $color-gray-400;
+    margin-top: 0.3rem;
+    font-size: 0.62rem;
+    color: var(--color-sidebar-muted);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
   }
 }
 
@@ -142,13 +151,22 @@ $sidebar-collapsed-width: 76px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: $spacing-xs;
-}
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 2.1rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: var(--color-sidebar-text);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
 
-.sign-out-icon {
-  display: none;
-  font-size: 1rem;
-  line-height: 1;
+  &:hover {
+    background: var(--color-sidebar-hover);
+    color: #fff;
+  }
 }
 
 .shell-main {
@@ -162,9 +180,11 @@ $sidebar-collapsed-width: 76px;
   display: flex;
   align-items: center;
   gap: $spacing-md;
-  padding: $spacing-md $spacing-xl;
-  background: $color-white;
-  border-bottom: 1px solid $color-gray-200;
+  min-height: $header-height;
+  padding: 0.55rem 1.5rem;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-border);
   position: sticky;
   top: 0;
   z-index: 50;
@@ -172,41 +192,66 @@ $sidebar-collapsed-width: 76px;
 
 .sidebar-toggle {
   display: inline-flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 4px;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.1rem;
+  height: 2.1rem;
   padding: 0;
-  border: 1px solid $color-gray-200;
-  border-radius: $radius-md;
-  background: $color-white;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
 
   &:hover {
-    background: $color-gray-50;
-    border-color: $color-gray-300;
+    background: var(--color-surface-muted);
   }
 }
 
-.hamburger-line {
-  display: block;
-  width: 1.1rem;
-  height: 2px;
-  margin: 0 auto;
-  background: $color-gray-700;
-  border-radius: 1px;
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.8125rem;
 }
 
-.toolbar-title {
-  font-size: $font-size-sm;
+.crumb-root {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.crumb-sep {
+  color: $color-gray-300;
+}
+
+.crumb-current {
+  color: var(--color-text-strong);
   font-weight: 600;
-  color: $color-gray-700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbar-user {
+  margin-left: auto;
+}
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-ink);
+  font-size: 0.65rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .main-content {
-  padding: $spacing-xl;
+  padding: var(--space-page);
   max-width: 100%;
 }
 
@@ -245,10 +290,6 @@ $sidebar-collapsed-width: 76px;
     min-width: 0;
     padding-inline: $spacing-sm;
   }
-
-  .sign-out-icon {
-    display: inline;
-  }
 }
 
 @media (max-width: 768px) {
@@ -256,7 +297,7 @@ $sidebar-collapsed-width: 76px;
     width: min(85vw, $sidebar-width);
     transform: translateX(0);
     transition: transform 0.2s ease, width 0.2s ease;
-    box-shadow: $shadow-md;
+    box-shadow: $shadow-lg;
   }
 
   .shell-main {
@@ -281,10 +322,6 @@ $sidebar-collapsed-width: 76px;
       pointer-events: auto;
     }
 
-    .sign-out-icon {
-      display: none;
-    }
-
     .nav-item {
       justify-content: flex-start;
       padding-inline: $spacing-md;
@@ -294,5 +331,9 @@ $sidebar-collapsed-width: 76px;
       justify-content: flex-start;
       padding-inline: $spacing-lg;
     }
+  }
+
+  .main-content {
+    padding: 1.1rem;
   }
 }

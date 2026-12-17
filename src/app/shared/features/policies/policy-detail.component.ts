@@ -84,15 +84,19 @@ export class PolicyDetailComponent implements OnInit {
   benefits: Benefit[] = [];
   medicalServices: MedicalService[] = [];
   catalogsLoaded = false;
+  selectedAddOnIds = new Set<string>();
+  moduleLimits: Record<string, number | null> = {};
+  savingModules = false;
 
   policyForm = this.fb.group({
     policyName: ['', Validators.required],
     effectiveDate: [''],
     expiryDate: [''],
     status: ['ACTIVE', Validators.required],
-    coverageLimitModel: [CoverageLimitModel.PER_BENEFIT, Validators.required],
-    annualLimit: [null as number | null],
-    coverageScope: [''],
+    coverageLimitModel: [CoverageLimitModel.PER_BENEFIT],
+    maxPrincipalAge: [null as number | null],
+    memberSharePercent: [null as number | null],
+    creditCutoffPercent: [null as number | null],
     networkType: [PolicyNetworkType.IN_NETWORK, Validators.required],
   });
 
@@ -116,7 +120,7 @@ export class PolicyDetailComponent implements OnInit {
       return;
     }
     this.loadPolicy(policyId);
-    if (this.portalConfig.canManageCoverage) {
+    if (this.portalConfig.canManageCoverage || this.portalConfig.canEditPolicy) {
       this.loadCatalogs();
     }
   }
@@ -142,21 +146,6 @@ export class PolicyDetailComponent implements OnInit {
       currency: 'ETB',
       maximumFractionDigits: 0,
     });
-  }
-
-  onPolicyModelChange(): void {
-    const isWallet = this.policyForm.controls.coverageLimitModel.value === CoverageLimitModel.POLICY_WALLET;
-    const annualLimit = this.policyForm.controls.annualLimit;
-    const coverageScope = this.policyForm.controls.coverageScope;
-    if (isWallet) {
-      annualLimit.setValidators([Validators.required, Validators.min(0)]);
-      coverageScope.setValidators([Validators.required]);
-    } else {
-      annualLimit.clearValidators();
-      coverageScope.clearValidators();
-    }
-    annualLimit.updateValueAndValidity();
-    coverageScope.updateValueAndValidity();
   }
 
   preauthCount(): number {
@@ -194,12 +183,12 @@ export class PolicyDetailComponent implements OnInit {
       effectiveDate: this.policy.effectiveDate ?? '',
       expiryDate: this.policy.expiryDate ?? '',
       status: this.policy.status,
-      coverageLimitModel: (this.policy.coverageLimitModel ?? CoverageLimitModel.PER_BENEFIT) as CoverageLimitModel,
-      annualLimit: this.policy.annualLimit ? Number(this.policy.annualLimit) : null,
-      coverageScope: this.policy.coverageScope ?? '',
+      coverageLimitModel: CoverageLimitModel.PER_BENEFIT,
+      maxPrincipalAge: this.policy.maxPrincipalAge ?? null,
+      memberSharePercent: this.policy.memberSharePercent ? Number(this.policy.memberSharePercent) : null,
+      creditCutoffPercent: this.policy.creditCutoffPercent ? Number(this.policy.creditCutoffPercent) : null,
       networkType: (this.policy.networkType ?? PolicyNetworkType.IN_NETWORK) as PolicyNetworkType,
     });
-    this.onPolicyModelChange();
   }
 
   cancelPolicyEdit(): void {
@@ -211,11 +200,11 @@ export class PolicyDetailComponent implements OnInit {
         effectiveDate: this.policy.effectiveDate ?? '',
         expiryDate: this.policy.expiryDate ?? '',
         status: this.policy.status,
-        coverageLimitModel: (this.policy.coverageLimitModel ?? CoverageLimitModel.PER_BENEFIT) as CoverageLimitModel,
-        annualLimit: this.policy.annualLimit ? Number(this.policy.annualLimit) : null,
-        coverageScope: this.policy.coverageScope ?? '',
+        coverageLimitModel: CoverageLimitModel.PER_BENEFIT,
+        maxPrincipalAge: this.policy.maxPrincipalAge ?? null,
+        memberSharePercent: this.policy.memberSharePercent ? Number(this.policy.memberSharePercent) : null,
+        creditCutoffPercent: this.policy.creditCutoffPercent ? Number(this.policy.creditCutoffPercent) : null,
       });
-      this.onPolicyModelChange();
     }
   }
 
@@ -234,9 +223,9 @@ export class PolicyDetailComponent implements OnInit {
       effectiveDate: value.effectiveDate || undefined,
       expiryDate: value.expiryDate || undefined,
       status: value.status ?? undefined,
-      coverageLimitModel: value.coverageLimitModel ?? undefined,
-      annualLimit: value.annualLimit ?? undefined,
-      coverageScope: value.coverageScope || undefined,
+      maxPrincipalAge: value.maxPrincipalAge ?? undefined,
+      memberSharePercent: value.memberSharePercent ?? undefined,
+      creditCutoffPercent: value.creditCutoffPercent ?? undefined,
       networkType: value.networkType ?? undefined,
     }).subscribe({
       next: () => {
@@ -396,7 +385,7 @@ export class PolicyDetailComponent implements OnInit {
         requiresPreauthorization: false,
       });
       this.addCoverageForm.controls.benefitId.setValidators([Validators.required]);
-      this.addCoverageForm.controls.annualLimit.setValidators([Validators.required, Validators.min(0)]);
+      this.addCoverageForm.controls.annualLimit.clearValidators();
       this.addCoverageForm.controls.coverageScope.setValidators([Validators.required]);
     }
     this.addCoverageForm.controls.benefitId.updateValueAndValidity();
@@ -561,6 +550,7 @@ export class PolicyDetailComponent implements OnInit {
         this.benefits = benefits;
         this.medicalServices = medicalServices;
         this.catalogsLoaded = true;
+        this.syncModuleDraft();
         if (this.showAddCoverageForm) {
           this.resetBulkCoverageSelection();
         }
@@ -569,6 +559,81 @@ export class PolicyDetailComponent implements OnInit {
         this.errorMessage = 'Failed to load benefits and services catalog.';
       },
     });
+  }
+
+  coreBenefits(): Benefit[] {
+    return this.benefits.filter((benefit) => benefit.moduleKind === 'CORE');
+  }
+
+  addOnBenefits(): Benefit[] {
+    return this.benefits.filter((benefit) => benefit.moduleKind !== 'CORE');
+  }
+
+  isAddOnSelected(benefitId: string): boolean {
+    return this.selectedAddOnIds.has(benefitId);
+  }
+
+  toggleAddOn(benefitId: string, checked: boolean): void {
+    const next = new Set(this.selectedAddOnIds);
+    if (checked) next.add(benefitId);
+    else next.delete(benefitId);
+    this.selectedAddOnIds = next;
+  }
+
+  setModuleLimit(benefitId: string, value: string): void {
+    this.moduleLimits[benefitId] = value === '' ? null : Number(value);
+  }
+
+  saveModules(): void {
+    if (!this.policy) return;
+    const modules: { benefitId: string; annualLimit: number }[] = [];
+    let basicLimit = 0;
+    for (const benefit of this.coreBenefits()) {
+      const limit = Number(this.moduleLimits[benefit.id] ?? 0);
+      if (!limit) {
+        this.errorMessage = 'Basic cover requires an annual cap.';
+        return;
+      }
+      basicLimit += limit;
+      modules.push({ benefitId: benefit.id, annualLimit: limit });
+    }
+    for (const benefit of this.addOnBenefits()) {
+      if (!this.selectedAddOnIds.has(benefit.id)) continue;
+      const limit = Number(this.moduleLimits[benefit.id] ?? 0);
+      if (!limit || limit > basicLimit) {
+        this.errorMessage = 'Add-on caps are required and cannot exceed Basic.';
+        return;
+      }
+      modules.push({ benefitId: benefit.id, annualLimit: limit });
+    }
+    this.savingModules = true;
+    this.api.replaceModules(this.policy.id, modules).subscribe({
+      next: () => {
+        this.savingModules = false;
+        this.snackbar.success('Cover modules saved.');
+        this.loadPolicy(this.policy!.id);
+      },
+      error: (err) => {
+        this.savingModules = false;
+        this.errorMessage = err.userMessage ?? 'Failed to save cover modules.';
+      },
+    });
+  }
+
+  private syncModuleDraft(): void {
+    this.selectedAddOnIds = new Set();
+    this.moduleLimits = {};
+    for (const module of this.policy?.modules ?? []) {
+      this.moduleLimits[module.benefitId] = Number(module.annualLimit);
+      if (module.moduleKind !== 'CORE') {
+        this.selectedAddOnIds.add(module.benefitId);
+      }
+    }
+    for (const benefit of this.benefits) {
+      if (this.moduleLimits[benefit.id] === undefined) {
+        this.moduleLimits[benefit.id] = null;
+      }
+    }
   }
 
   private loadPolicy(id: string): void {
@@ -581,12 +646,13 @@ export class PolicyDetailComponent implements OnInit {
           effectiveDate: policy.effectiveDate ?? '',
           expiryDate: policy.expiryDate ?? '',
           status: policy.status,
-          coverageLimitModel: (policy.coverageLimitModel ?? CoverageLimitModel.PER_BENEFIT) as CoverageLimitModel,
-          annualLimit: policy.annualLimit ? Number(policy.annualLimit) : null,
-          coverageScope: policy.coverageScope ?? '',
+          coverageLimitModel: CoverageLimitModel.PER_BENEFIT,
+          maxPrincipalAge: policy.maxPrincipalAge ?? null,
+          memberSharePercent: policy.memberSharePercent ? Number(policy.memberSharePercent) : null,
+          creditCutoffPercent: policy.creditCutoffPercent ? Number(policy.creditCutoffPercent) : null,
           networkType: (policy.networkType ?? PolicyNetworkType.IN_NETWORK) as PolicyNetworkType,
         });
-        this.onPolicyModelChange();
+        this.syncModuleDraft();
         this.loading = false;
       },
       error: () => {

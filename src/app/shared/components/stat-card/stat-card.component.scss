@@ -2,38 +2,51 @@
 
 .stat-card {
   display: flex;
-  align-items: center;
-  gap: $spacing-md;
-  padding: $spacing-lg;
-  background: $color-white;
-  border: 1px solid $color-gray-200;
-  border-radius: $radius-lg;
-  box-shadow: $shadow-sm;
-  border-left: 4px solid $color-primary-500;
-
-  &.accent-success { border-left-color: $color-success; }
-  &.accent-warning { border-left-color: $color-warning; }
-  &.accent-info { border-left-color: $color-info; }
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 1rem 1.05rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .stat-icon {
-  font-size: 1.75rem;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 0.55rem;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-ink);
+  flex-shrink: 0;
 }
+
+.accent-success .stat-icon { background: var(--status-ok-bg); color: var(--status-ok-fg); }
+.accent-warning .stat-icon { background: var(--status-warn-bg); color: var(--status-warn-fg); }
+.accent-info .stat-icon { background: var(--status-info-bg); color: var(--status-info-fg); }
 
 .stat-content {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .stat-label {
-  font-size: $font-size-sm;
-  color: $color-gray-500;
-  margin-bottom: 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  margin-bottom: 0.2rem;
 }
 
 .stat-value {
-  font-size: $font-size-2xl;
-  font-weight: 700;
-  color: $color-gray-900;
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: var(--color-text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

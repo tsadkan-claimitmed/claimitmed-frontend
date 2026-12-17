@@ -6,8 +6,10 @@
 }
 
 .login-brand {
-  flex: 1;
-  background: linear-gradient(135deg, $color-primary-600 0%, $color-primary-800 50%, $color-secondary-600 100%);
+  flex: 1.05;
+  background:
+    radial-gradient(1200px 600px at 10% 10%, rgba(45, 212, 191, 0.18), transparent 50%),
+    linear-gradient(165deg, #0d1b24 0%, #12343c 55%, #0f766e 140%);
   color: $color-white;
   display: flex;
   align-items: center;
@@ -20,7 +22,7 @@
 }
 
 .brand-content {
-  max-width: 400px;
+  max-width: 420px;
 }
 
 .logo {
@@ -29,20 +31,28 @@
   gap: $spacing-md;
   margin-bottom: $spacing-lg;
 
-  .logo-icon {
-    font-size: 2.5rem;
+  .logo-mark {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.7rem;
+    background: linear-gradient(145deg, #5eead4, #0f766e);
+    font-weight: 700;
+    font-size: 1.1rem;
   }
 
   h1 {
     color: $color-white;
-    font-size: 2rem;
+    font-size: 1.75rem;
     margin: 0;
+    letter-spacing: -0.03em;
   }
 }
 
 .tagline {
   font-size: $font-size-lg;
-  opacity: 0.9;
+  opacity: 0.88;
   margin-bottom: $spacing-xl;
 }
 
@@ -52,36 +62,43 @@
   margin: 0;
 
   li {
-    padding: $spacing-sm 0;
-    padding-left: $spacing-lg;
+    padding: 0.55rem 0 0.55rem 1.6rem;
     position: relative;
-    opacity: 0.85;
+    opacity: 0.88;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+
+    &:last-child { border-bottom: none; }
 
     &::before {
-      content: '✓';
+      content: '';
       position: absolute;
       left: 0;
-      font-weight: 700;
+      top: 0.9rem;
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 999px;
+      background: #5eead4;
     }
   }
 }
 
 .login-form-panel {
-  flex: 1;
+  flex: 0.95;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: $spacing-xl;
-  background: $color-gray-50;
+  background: var(--color-bg);
 }
 
 .form-container {
   width: 100%;
   max-width: 420px;
-  background: $color-white;
-  padding: $spacing-2xl;
-  border-radius: $radius-xl;
-  box-shadow: $shadow-lg;
+  background: var(--color-surface);
+  padding: 2rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
 
   h2 {
     margin-bottom: $spacing-xs;
@@ -89,19 +106,20 @@
 }
 
 .form-subtitle {
-  color: $color-gray-500;
+  color: var(--color-text-muted);
   margin-bottom: $spacing-xl;
+  font-size: $font-size-sm;
 }
 
 .demo-section {
   margin-top: $spacing-xl;
   padding-top: $spacing-lg;
-  border-top: 1px solid $color-gray-200;
+  border-top: 1px solid var(--color-border);
 }
 
 .demo-label {
   font-size: $font-size-xs;
-  color: $color-gray-500;
+  color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: $spacing-sm;
@@ -117,16 +135,16 @@
   display: inline-flex;
   align-items: center;
   gap: $spacing-xs;
-  padding: $spacing-xs $spacing-sm;
+  padding: 0.35rem 0.65rem;
   font-size: $font-size-xs;
-  background: $color-gray-100;
-  border: 1px solid $color-gray-200;
-  border-radius: $radius-sm;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text);
   cursor: pointer;
-  transition: background 0.15s;
 
   &:hover {
-    background: $color-primary-50;
+    background: var(--color-brand-soft);
     border-color: $color-primary-200;
   }
 }

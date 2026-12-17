@@ -34,12 +34,13 @@
   align-items: center;
   flex-wrap: wrap;
   padding: $spacing-lg $spacing-xl;
-  border-radius: $radius-xl;
-  background: linear-gradient(135deg, $color-primary-700, $color-primary-500);
-  color: #fff;
-  box-shadow: $shadow-lg;
-  &.warn { background: linear-gradient(135deg, #9a3412, #ea580c); }
-  &.danger { background: linear-gradient(135deg, #9f1239, #e11d48); }
+  border-radius: $radius-lg;
+  background: var(--color-surface);
+  color: var(--color-text-strong);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  &.warn { border-color: #fde68a; background: #fffbeb; }
+  &.danger { border-color: #fecaca; background: #fef2f2; }
 }
 
 .hero-identity {
@@ -47,7 +48,7 @@
   gap: $spacing-md;
   align-items: center;
   min-width: 0;
-  h1 { margin: 0; font-size: $font-size-2xl; line-height: 1.2; color: #fff; }
+  h1 { margin: 0; font-size: $font-size-2xl; line-height: 1.2; color: var(--color-text-strong); }
 }
 
 .hero-avatar {
@@ -56,8 +57,9 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.18);
-  border: 3px solid rgba(255, 255, 255, 0.75);
+  background: var(--color-brand-soft);
+  border: 2px solid $color-primary-200;
+  color: var(--color-brand-ink);
   font-size: $font-size-xl;
   font-weight: 700;
   flex-shrink: 0;
@@ -68,10 +70,10 @@
   font-size: $font-size-xs;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--color-text-muted);
 }
 
-.hero-meta { margin: $spacing-xs 0 0; font-size: $font-size-sm; color: rgba(255, 255, 255, 0.92); }
+.hero-meta { margin: $spacing-xs 0 0; font-size: $font-size-sm; color: var(--color-text-muted); }
 
 .hero-status {
   display: flex;

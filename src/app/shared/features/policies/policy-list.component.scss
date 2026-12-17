@@ -31,6 +31,41 @@
   grid-column: span 2;
 }
 
+.cover-block {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem;
+  background: var(--color-surface-muted);
+}
+
+.cover-hint {
+  margin: 0 0 0.85rem;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.cover-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+  padding: 0.45rem 0.55rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.cover-name,
+.cover-check {
+  min-width: 12rem;
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.cover-limit {
+  max-width: 12rem;
+}
+
 .create-actions {
   display: flex;
   justify-content: flex-end;

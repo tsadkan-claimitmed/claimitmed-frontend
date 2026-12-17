@@ -1,5 +1,11 @@
 <div class="stat-card" [class]="'accent-' + accent">
-  <div class="stat-icon">{{ icon }}</div>
+  <div class="stat-icon" aria-hidden="true">
+    @if (iconName) {
+      <app-icon [name]="iconName" [size]="18" />
+    } @else {
+      {{ icon }}
+    }
+  </div>
   <div class="stat-content">
     <span class="stat-label">{{ label }}</span>
     <span class="stat-value">

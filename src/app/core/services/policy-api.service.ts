@@ -9,6 +9,7 @@ import {
   Policy,
   PolicyDetail,
   PolicyListItem,
+  PolicyModule,
   PolicyListParams,
   PolicyServiceCoverage,
   PaginatedResponse,
@@ -48,6 +49,10 @@ export class PolicyApiService {
     coverageScope?: string;
     networkType?: string;
     status?: string;
+    maxPrincipalAge?: number;
+    memberSharePercent?: number;
+    creditCutoffPercent?: number;
+    modules?: { benefitId: string; annualLimit: number; careSetting?: string; coverageScope?: string }[];
   }): Observable<Policy> {
     return this.http.post<Policy>(`${this.base}/policies`, body);
   }
@@ -147,6 +152,9 @@ export class PolicyApiService {
       coverageScope?: string;
       networkType?: string;
       status?: string;
+      maxPrincipalAge?: number | null;
+      memberSharePercent?: number | null;
+      creditCutoffPercent?: number | null;
     },
   ): Observable<Policy> {
     return this.http.patch<Policy>(`${this.base}/policies/${policyId}`, body);
@@ -198,6 +206,13 @@ export class PolicyApiService {
       `${this.base}/policies/${policyId}/coverage/bulk`,
       body,
     );
+  }
+
+  replaceModules(
+    policyId: string,
+    modules: { benefitId: string; annualLimit: number; careSetting?: string; coverageScope?: string }[],
+  ): Observable<PolicyModule[]> {
+    return this.http.put<PolicyModule[]>(`${this.base}/policies/${policyId}/modules`, { modules });
   }
 
   listBenefits(): Observable<Benefit[]> {

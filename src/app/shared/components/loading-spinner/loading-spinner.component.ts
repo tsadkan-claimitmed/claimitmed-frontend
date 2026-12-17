@@ -28,7 +28,7 @@ import { CommonModule } from '@angular/common';
     }
     .loading-message {
       margin: 0;
-      color: #64748b;
+      color: var(--color-text-muted);
       font-size: 0.875rem;
     }
   `],

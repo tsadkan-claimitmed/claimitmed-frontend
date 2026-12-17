@@ -68,34 +68,18 @@
               }
             </select>
           </div>
-          <div class="form-group span-2">
-            <label class="form-label" for="create-limit-model">Coverage Limit Model</label>
-            <select
-              id="create-limit-model"
-              class="form-control"
-              formControlName="coverageLimitModel"
-              (change)="onCreateModelChange()"
-            >
-              @for (model of coverageLimitModels; track model) {
-                <option [value]="model">{{ formatEnumLabel(model) }}</option>
-              }
-            </select>
+          <div class="form-group">
+            <label class="form-label" for="create-max-age">Age limit (employee)</label>
+            <input id="create-max-age" type="number" class="form-control" formControlName="maxPrincipalAge" min="0" />
           </div>
-          @if (isWalletCreate()) {
-            <div class="form-group">
-              <label class="form-label" for="create-annual-limit">Policy Annual Limit (ETB)</label>
-              <input id="create-annual-limit" type="number" class="form-control" formControlName="annualLimit" min="0" step="0.01" />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="create-coverage-scope">Coverage Scope</label>
-              <select id="create-coverage-scope" class="form-control" formControlName="coverageScope">
-                <option value="">Select scope...</option>
-                @for (scope of coverageScopes; track scope) {
-                  <option [value]="scope">{{ formatEnumLabel(scope) }}</option>
-                }
-              </select>
-            </div>
-          }
+          <div class="form-group">
+            <label class="form-label" for="create-member-share">Member share %</label>
+            <input id="create-member-share" type="number" class="form-control" formControlName="memberSharePercent" min="0" step="0.01" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="create-credit-cutoff">Credit cutoff %</label>
+            <input id="create-credit-cutoff" type="number" class="form-control" formControlName="creditCutoffPercent" min="0" step="0.01" />
+          </div>
           <div class="form-group span-2">
             <label class="form-label" for="create-network-type">Network Type</label>
             <select id="create-network-type" class="form-control" formControlName="networkType">
@@ -103,6 +87,47 @@
                 <option [value]="type">{{ formatEnumLabel(type) }}</option>
               }
             </select>
+          </div>
+          <div class="form-group span-2 cover-block">
+            <label class="form-label">Cover</label>
+            <p class="cover-hint">Basic is required. Tick add-ons sold on this employer contract. Add-on caps cannot exceed Basic.</p>
+            @for (benefit of coreBenefits(); track benefit.id) {
+              <div class="cover-row">
+                <span class="cover-name">{{ benefit.name }}</span>
+                <input
+                  type="number"
+                  class="form-control cover-limit"
+                  [value]="moduleLimits[benefit.id] ?? ''"
+                  min="0"
+                  step="0.01"
+                  (input)="setModuleLimit(benefit.id, $any($event.target).value)"
+                  placeholder="Annual cap (ETB)"
+                />
+              </div>
+            }
+            @for (benefit of addOnBenefits(); track benefit.id) {
+              <div class="cover-row">
+                <label class="cover-check">
+                  <input
+                    type="checkbox"
+                    [checked]="isAddOnSelected(benefit.id)"
+                    (change)="toggleAddOn(benefit.id, $any($event.target).checked)"
+                  />
+                  {{ benefit.name }}
+                </label>
+                @if (isAddOnSelected(benefit.id)) {
+                  <input
+                    type="number"
+                    class="form-control cover-limit"
+                    [value]="moduleLimits[benefit.id] ?? ''"
+                    min="0"
+                    step="0.01"
+                    (input)="setModuleLimit(benefit.id, $any($event.target).value)"
+                    placeholder="Annual cap (ETB)"
+                  />
+                }
+              </div>
+            }
           </div>
         </div>
         <div class="create-actions">
@@ -169,7 +194,6 @@
           <tr>
             <th>Policy #</th>
             <th>Name</th>
-            <th>Limit Model</th>
             <th>Network</th>
             <th>Employer</th>
             @if (!insuranceCompanyId) {
@@ -188,7 +212,6 @@
             <tr (click)="openPolicy(policy)">
               <td><strong>{{ policy.policyNumber }}</strong></td>
               <td>{{ policy.policyName }}</td>
-              <td>{{ formatEnumLabel(policy.coverageLimitModel || 'PER_BENEFIT') }}</td>
               <td>{{ formatEnumLabel(policy.networkType || 'IN_NETWORK') }}</td>
               <td>{{ policy.employerName }} <span class="muted">({{ policy.employerCode }})</span></td>
               @if (!insuranceCompanyId) {

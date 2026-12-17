@@ -75,6 +75,7 @@ export enum PreauthLineDecision {
 export enum TreatmentCasePurpose {
   VISIT = 'VISIT',
   PREAUTH = 'PREAUTH',
+  REIMBURSEMENT = 'REIMBURSEMENT',
 }
 
 export enum ProviderPreauthTab {

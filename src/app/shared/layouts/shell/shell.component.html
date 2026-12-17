@@ -1,7 +1,7 @@
 <div class="shell" [class.sidebar-collapsed]="sidebarCollapsed">
   <aside class="sidebar">
     <div class="sidebar-header">
-      <span class="logo-icon">🏥</span>
+      <span class="logo-mark" aria-hidden="true">C</span>
       <div class="sidebar-brand">
         <h1 class="app-name">ClaimItMed</h1>
         <span class="portal-label">{{ portalLabel }}</span>
@@ -17,7 +17,7 @@
           class="nav-item"
           [title]="item.label"
         >
-          <span class="nav-icon">{{ item.icon }}</span>
+          <app-icon class="nav-icon" [name]="item.icon" [size]="18" />
           <span class="nav-label">{{ item.label }}</span>
         </a>
       }
@@ -33,8 +33,8 @@
           <span class="user-role">{{ user.userType }}</span>
         </div>
       }
-      <button type="button" class="btn-secondary btn-sm btn-block sign-out-btn" (click)="logout()">
-        <span class="sign-out-icon" aria-hidden="true">⎋</span>
+      <button type="button" class="sign-out-btn" (click)="logout()">
+        <app-icon name="logout" [size]="16" />
         <span class="sign-out-label">Sign out</span>
       </button>
     </div>
@@ -49,11 +49,20 @@
         [attr.aria-expanded]="!sidebarCollapsed"
         aria-label="Toggle sidebar"
       >
-        <span class="hamburger-line"></span>
-        <span class="hamburger-line"></span>
-        <span class="hamburger-line"></span>
+        <app-icon name="menu" [size]="18" />
       </button>
-      <span class="toolbar-title">{{ portalLabel }}</span>
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <span class="crumb-root">{{ portalLabel }}</span>
+        @if (pageCrumb) {
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <span class="crumb-current">{{ pageCrumb }}</span>
+        }
+      </nav>
+      @if (user$ | async; as user) {
+        <div class="toolbar-user">
+          <span class="user-chip">{{ user.userType }}</span>
+        </div>
+      }
     </header>
 
     <main class="main-content">

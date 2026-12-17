@@ -7,7 +7,7 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     <div class="empty-state">
-      <div class="empty-icon">{{ icon }}</div>
+      <div class="empty-icon" aria-hidden="true"></div>
       <h3>{{ title }}</h3>
       <p>{{ message }}</p>
       @if (actionLabel) {

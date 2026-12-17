@@ -2,7 +2,7 @@
   <div class="login-brand">
     <div class="brand-content">
       <div class="logo">
-        <span class="logo-icon">🏥</span>
+        <span class="logo-mark" aria-hidden="true">C</span>
         <h1>ClaimItMed</h1>
       </div>
       <p class="tagline">Your trusted health insurance claims platform</p>
@@ -71,7 +71,6 @@
         <div class="demo-buttons">
           @for (account of demoAccounts; track account.loginId) {
             <button type="button" class="demo-btn" (click)="fillDemo(account.loginId)">
-              <span>{{ account.icon }}</span>
               {{ account.role }}
             </button>
           }

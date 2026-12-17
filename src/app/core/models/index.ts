@@ -437,6 +437,20 @@ export interface EligibilityCheck {
   visitDate?: string;
 }
 
+export interface PolicyModule {
+  id: string;
+  policyId: string;
+  benefitId: string;
+  benefitCode: string;
+  benefitName: string;
+  moduleKind: string;
+  nestsUnderBenefitId?: string | null;
+  careSetting: string;
+  annualLimit: string;
+  coverageScope: string;
+  status: string;
+}
+
 export interface Policy {
   id: string;
   policyNumber: string;
@@ -451,6 +465,9 @@ export interface Policy {
   annualLimit?: string | null;
   coverageScope?: string | null;
   networkType?: string;
+  maxPrincipalAge?: number | null;
+  memberSharePercent?: string | null;
+  creditCutoffPercent?: string | null;
 }
 
 export interface PolicyServiceCoverage {
@@ -502,10 +519,14 @@ export interface PolicyDetail {
   annualLimit?: string | null;
   coverageScope?: string | null;
   networkType: string;
+  maxPrincipalAge?: number | null;
+  memberSharePercent?: string | null;
+  creditCutoffPercent?: string | null;
   status: string;
   createdAt: string;
   employer: PolicyOrgSummary;
   insurer: PolicyOrgSummary;
+  modules?: PolicyModule[];
   coverage: PolicyCoverageDetailItem[];
 }
 
@@ -716,6 +737,10 @@ export interface Benefit {
   benefitCode: string;
   name: string;
   description?: string;
+  moduleKind?: string;
+  nestsUnderBenefitId?: string | null;
+  careSetting?: string;
+  eligibleRelationships?: string | null;
 }
 
 export interface MedicalService {
@@ -723,6 +748,7 @@ export interface MedicalService {
   serviceCode: string;
   serviceName: string;
   category?: string;
+  defaultBenefitId?: string | null;
 }
 
 export interface ServiceFeeLookup {
