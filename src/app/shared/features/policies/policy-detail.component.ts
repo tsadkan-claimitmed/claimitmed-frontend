@@ -1,7 +1,7 @@
-import { Component, Input, OnInit, inject } from '@angular/core';
+import { Component, HostListener, Input, OnInit, inject } from '@angular/core';
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { PolicyApiService } from '../../../core/services/policy-api.service';
@@ -48,6 +48,7 @@ export class PolicyDetailComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly snackbar = inject(SnackbarService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   @Input() portal?: PolicyPortal;
   @Input() backPath?: string;
@@ -84,9 +85,22 @@ export class PolicyDetailComponent implements OnInit {
   benefits: Benefit[] = [];
   medicalServices: MedicalService[] = [];
   catalogsLoaded = false;
-  selectedAddOnIds = new Set<string>();
+  selectedBenefitIds = new Set<string>();
   moduleLimits: Record<string, number | null> = {};
+  moduleLimitErrors: Record<string, string> = {};
+  coverError = '';
   savingModules = false;
+  openBenefitId: string | null = null;
+  servicePage: Record<string, number> = {};
+  readonly servicePageSize = 8;
+  savingRowId: string | null = null;
+  pendingSaveRow: PolicyCoverageDetailItem | null = null;
+  addModalOpen = false;
+  addModalBenefitId: string | null = null;
+  addSearch = '';
+  addSelectedIds = new Set<string>();
+  addPreauthByServiceId: Record<string, boolean> = {};
+  addingCoverageFromModal = false;
 
   policyForm = this.fb.group({
     policyName: ['', Validators.required],
@@ -105,7 +119,7 @@ export class PolicyDetailComponent implements OnInit {
     medicalServiceId: [''],
     annualLimit: [0],
     coverageScope: [CoverageScope.INDIVIDUAL],
-    requiresPreauthorization: [false],
+    requiresPreauthorization: [null as boolean | null],
   });
 
   ngOnInit(): void {
@@ -149,7 +163,7 @@ export class PolicyDetailComponent implements OnInit {
   }
 
   preauthCount(): number {
-    return this.activeCoverage().filter((row) => row.requiresPreauthorization).length;
+    return this.activeCoverage().filter((row) => row.requiresPreauthorization === true).length;
   }
 
   activeCoverage(): PolicyCoverageDetailItem[] {
@@ -160,8 +174,15 @@ export class PolicyDetailComponent implements OnInit {
     return this.activeCoverage().length;
   }
 
-  lineAmount(value: number | string | null | undefined): number {
-    return Number(value ?? 0);
+  lineAmount(value: number | string | null | undefined): number | null {
+    if (value === null || value === undefined || value === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  limitDisplay(value: number | string | null | undefined): string {
+    const parsed = this.lineAmount(value);
+    return parsed === null ? 'N/A' : parsed.toLocaleString('en-ET');
   }
 
   setTab(tab: 'overview' | 'coverage'): void {
@@ -177,17 +198,10 @@ export class PolicyDetailComponent implements OnInit {
 
   startPolicyEdit(): void {
     if (!this.policy) return;
-    this.editingPolicy = true;
-    this.policyForm.patchValue({
-      policyName: this.policy.policyName,
-      effectiveDate: this.policy.effectiveDate ?? '',
-      expiryDate: this.policy.expiryDate ?? '',
-      status: this.policy.status,
-      coverageLimitModel: CoverageLimitModel.PER_BENEFIT,
-      maxPrincipalAge: this.policy.maxPrincipalAge ?? null,
-      memberSharePercent: this.policy.memberSharePercent ? Number(this.policy.memberSharePercent) : null,
-      creditCutoffPercent: this.policy.creditCutoffPercent ? Number(this.policy.creditCutoffPercent) : null,
-      networkType: (this.policy.networkType ?? PolicyNetworkType.IN_NETWORK) as PolicyNetworkType,
+    void this.router.navigate([this.portalConfig.policyEditPath(this.policy.id)], {
+      queryParams: this.route.snapshot.queryParamMap.get('insurerId')
+        ? { insurerId: this.route.snapshot.queryParamMap.get('insurerId') }
+        : undefined,
     });
   }
 
@@ -268,11 +282,11 @@ export class PolicyDetailComponent implements OnInit {
 
     const updates = this.coverageDraft.map((row) =>
       this.api.updateCoverage(this.policy!.id, row.id, this.isWalletPolicy()
-        ? { requiresPreauthorization: row.requiresPreauthorization }
+        ? { requiresPreauthorization: row.requiresPreauthorization === true ? true : null }
         : {
-            annualLimit: this.lineAmount(row.annualLimit),
+            annualLimit: this.lineAmount(row.annualLimit) ?? undefined,
             coverageScope: row.coverageScope ?? undefined,
-            requiresPreauthorization: row.requiresPreauthorization,
+            requiresPreauthorization: row.requiresPreauthorization === true ? true : null,
           }),
     );
 
@@ -316,8 +330,8 @@ export class PolicyDetailComponent implements OnInit {
       if (this.isWalletPolicy()) {
         return !this.isServiceTaken(service.id);
       }
-      if (!benefitId) return true;
-      return !this.isCoverageCombinationTaken(benefitId, service.id);
+      if (!benefitId) return false;
+      return !this.isServiceTaken(service.id);
     });
   }
 
@@ -371,7 +385,7 @@ export class PolicyDetailComponent implements OnInit {
         medicalServiceId: '',
         annualLimit: 0,
         coverageScope: CoverageScope.INDIVIDUAL,
-        requiresPreauthorization: false,
+        requiresPreauthorization: null,
       });
       this.addCoverageForm.controls.benefitId.clearValidators();
       this.addCoverageForm.controls.annualLimit.clearValidators();
@@ -382,7 +396,7 @@ export class PolicyDetailComponent implements OnInit {
         medicalServiceId: '',
         annualLimit: 0,
         coverageScope: CoverageScope.INDIVIDUAL,
-        requiresPreauthorization: false,
+        requiresPreauthorization: null,
       });
       this.addCoverageForm.controls.benefitId.setValidators([Validators.required]);
       this.addCoverageForm.controls.annualLimit.clearValidators();
@@ -418,7 +432,7 @@ export class PolicyDetailComponent implements OnInit {
 
     const services = [...this.bulkSelectedServiceIds].map((medicalServiceId) => ({
       medicalServiceId,
-      requiresPreauthorization: !!this.bulkPreauthByServiceId[medicalServiceId],
+      requiresPreauthorization: this.bulkPreauthByServiceId[medicalServiceId] === true ? true : null,
     }));
 
     const value = this.addCoverageForm.getRawValue();
@@ -444,12 +458,6 @@ export class PolicyDetailComponent implements OnInit {
         this.addingCoverage = false;
       },
     });
-  }
-
-  isCoverageCombinationTaken(benefitId: string, medicalServiceId: string): boolean {
-    return (this.policy?.coverage ?? []).some(
-      (row) => row.benefitId === benefitId && row.medicalServiceId === medicalServiceId,
-    );
   }
 
   isServiceTaken(medicalServiceId: string): boolean {
@@ -561,50 +569,258 @@ export class PolicyDetailComponent implements OnInit {
     });
   }
 
-  coreBenefits(): Benefit[] {
-    return this.benefits.filter((benefit) => benefit.moduleKind === 'CORE');
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.addModalOpen) this.closeAddModal();
   }
 
-  addOnBenefits(): Benefit[] {
-    return this.benefits.filter((benefit) => benefit.moduleKind !== 'CORE');
+  isBenefitSelected(benefitId: string): boolean {
+    return this.selectedBenefitIds.has(benefitId);
   }
 
-  isAddOnSelected(benefitId: string): boolean {
-    return this.selectedAddOnIds.has(benefitId);
-  }
-
-  toggleAddOn(benefitId: string, checked: boolean): void {
-    const next = new Set(this.selectedAddOnIds);
+  toggleBenefit(benefitId: string, checked: boolean): void {
+    const next = new Set(this.selectedBenefitIds);
     if (checked) next.add(benefitId);
     else next.delete(benefitId);
-    this.selectedAddOnIds = next;
+    this.selectedBenefitIds = next;
   }
 
   setModuleLimit(benefitId: string, value: string): void {
     this.moduleLimits[benefitId] = value === '' ? null : Number(value);
   }
 
+  coverGroups(): Array<{ id: string; name: string; code: string | null; kind: string | null; scope: string | null }> {
+    const fromModules = (this.policy?.modules ?? []).map((module) => ({
+      id: module.benefitId,
+      name: module.benefitName,
+      code: module.benefitCode,
+      kind: module.moduleKind,
+      scope: module.coverageScope as string | null,
+    }));
+    const known = new Set(fromModules.map((row) => row.id));
+    const extras = (this.policy?.coverage ?? [])
+      .filter((row) => row.benefitId && !known.has(row.benefitId))
+      .map((row) => ({
+        id: row.benefitId!,
+        name: row.benefitName || 'Benefit',
+        code: row.benefitCode,
+        kind: null as string | null,
+        scope: row.coverageScope ?? null,
+      }));
+    const uniqueExtras = extras.filter((row, index) => extras.findIndex((item) => item.id === row.id) === index);
+    return [...fromModules, ...uniqueExtras];
+  }
+
+  coverageForBenefit(benefitId: string): PolicyCoverageDetailItem[] {
+    return (this.policy?.coverage ?? []).filter((row) => row.benefitId === benefitId);
+  }
+
+  pagedCoverage(benefitId: string): PolicyCoverageDetailItem[] {
+    const rows = this.coverageForBenefit(benefitId);
+    const page = this.servicePage[benefitId] ?? 1;
+    const start = (page - 1) * this.servicePageSize;
+    return rows.slice(start, start + this.servicePageSize);
+  }
+
+  coveragePageCount(benefitId: string): number {
+    return Math.max(1, Math.ceil(this.coverageForBenefit(benefitId).length / this.servicePageSize));
+  }
+
+  currentCoveragePage(benefitId: string): number {
+    return this.servicePage[benefitId] || 1;
+  }
+
+  coverageRangeLabel(benefitId: string): string {
+    const total = this.coverageForBenefit(benefitId).length;
+    if (total === 0) return '0 services';
+    const page = this.servicePage[benefitId] ?? 1;
+    const from = (page - 1) * this.servicePageSize + 1;
+    const to = Math.min(page * this.servicePageSize, total);
+    return `${from}–${to} of ${total}`;
+  }
+
+  goCoveragePage(benefitId: string, page: number): void {
+    const max = this.coveragePageCount(benefitId);
+    this.servicePage = { ...this.servicePage, [benefitId]: Math.min(max, Math.max(1, page)) };
+  }
+
+  isAccordionOpen(benefitId: string): boolean {
+    return this.openBenefitId === benefitId;
+  }
+
+  toggleAccordion(benefitId: string): void {
+    this.openBenefitId = this.openBenefitId === benefitId ? null : benefitId;
+    if (!this.servicePage[benefitId]) {
+      this.servicePage = { ...this.servicePage, [benefitId]: 1 };
+    }
+  }
+
+  parentScope(benefitId: string): string {
+    const module = (this.policy?.modules ?? []).find((row) => row.benefitId === benefitId);
+    return module?.coverageScope || CoverageScope.INDIVIDUAL;
+  }
+
+  openAddModal(event: Event, benefitId: string): void {
+    event.stopPropagation();
+    this.addModalBenefitId = benefitId;
+    this.addSearch = '';
+    this.addSelectedIds = new Set();
+    this.addPreauthByServiceId = {};
+    this.addModalOpen = true;
+    this.errorMessage = '';
+  }
+
+  closeAddModal(): void {
+    this.addModalOpen = false;
+    this.addModalBenefitId = null;
+    this.addSelectedIds = new Set();
+    this.addSearch = '';
+  }
+
+  addModalBenefitName(): string {
+    const group = this.coverGroups().find((row) => row.id === this.addModalBenefitId);
+    return group?.name ?? 'benefit';
+  }
+
+  availableAddServices(): MedicalService[] {
+    if (!this.addModalBenefitId || !this.catalogsLoaded) return [];
+    const query = this.addSearch.trim().toLowerCase();
+    return this.medicalServices.filter((service) => {
+      if (this.isServiceTaken(service.id)) return false;
+      if (!query) return true;
+      return (
+        service.serviceName.toLowerCase().includes(query) ||
+        service.serviceCode.toLowerCase().includes(query)
+      );
+    });
+  }
+
+  toggleAddService(serviceId: string, checked: boolean): void {
+    const next = new Set(this.addSelectedIds);
+    if (checked) next.add(serviceId);
+    else next.delete(serviceId);
+    this.addSelectedIds = next;
+  }
+
+  isAddServiceSelected(serviceId: string): boolean {
+    return this.addSelectedIds.has(serviceId);
+  }
+
+  allAddServicesSelected(): boolean {
+    const available = this.availableAddServices();
+    return available.length > 0 && available.every((service) => this.addSelectedIds.has(service.id));
+  }
+
+  toggleSelectAllAdd(checked: boolean): void {
+    const next = new Set(this.addSelectedIds);
+    for (const service of this.availableAddServices()) {
+      if (checked) next.add(service.id);
+      else next.delete(service.id);
+    }
+    this.addSelectedIds = next;
+  }
+
+  submitAddModal(): void {
+    if (!this.policy || !this.addModalBenefitId || this.addSelectedIds.size === 0) return;
+    this.addingCoverageFromModal = true;
+    const services = [...this.addSelectedIds].map((medicalServiceId) => ({
+      medicalServiceId,
+      requiresPreauthorization: this.addPreauthByServiceId[medicalServiceId] === true ? true : null,
+    }));
+    const benefitId = this.addModalBenefitId;
+    this.api.createBulkCoverage(this.policy.id, {
+      benefitId,
+      annualLimit: null,
+      coverageScope: this.parentScope(benefitId),
+      services,
+    }).subscribe({
+      next: (result) => {
+        this.addingCoverageFromModal = false;
+        const skipped = result.skippedCount > 0 ? ` (${result.skippedCount} already on policy)` : '';
+        this.snackbar.success(`${result.created.length} service(s) added${skipped}.`);
+        this.closeAddModal();
+        this.openBenefitId = benefitId;
+        this.loadPolicy(this.policy!.id);
+      },
+      error: (err) => {
+        this.addingCoverageFromModal = false;
+        this.errorMessage = err.userMessage ?? 'Failed to add services.';
+      },
+    });
+  }
+
+  setRowPreauth(row: PolicyCoverageDetailItem, required: boolean): void {
+    row.requiresPreauthorization = required ? true : null;
+  }
+
+  requestSaveCoverageRow(row: PolicyCoverageDetailItem): void {
+    this.pendingSaveRow = row;
+  }
+
+  cancelSaveCoverageRow(): void {
+    this.pendingSaveRow = null;
+  }
+
+  saveCoverageRow(row: PolicyCoverageDetailItem = this.pendingSaveRow!): void {
+    if (!this.policy || !row) return;
+    this.savingRowId = row.id;
+    this.errorMessage = '';
+    this.api.updateCoverage(this.policy.id, row.id, {
+      annualLimit: this.lineAmount(row.annualLimit),
+      coverageScope: this.parentScope(row.benefitId ?? '') || row.coverageScope || undefined,
+      requiresPreauthorization: row.requiresPreauthorization === true ? true : null,
+    }).subscribe({
+      next: () => {
+        this.savingRowId = null;
+        this.pendingSaveRow = null;
+        this.snackbar.success(`${row.serviceName} saved.`);
+      },
+      error: (err) => {
+        this.savingRowId = null;
+        this.errorMessage = err.userMessage ?? 'Failed to save service.';
+      },
+    });
+  }
+
+  setRowLimit(row: PolicyCoverageDetailItem, value: string): void {
+    row.annualLimit = value === '' ? null : value;
+  }
+
   saveModules(): void {
     if (!this.policy) return;
-    const modules: { benefitId: string; annualLimit: number }[] = [];
-    let basicLimit = 0;
-    for (const benefit of this.coreBenefits()) {
-      const limit = Number(this.moduleLimits[benefit.id] ?? 0);
-      if (!limit) {
-        this.errorMessage = 'Basic cover requires an annual cap.';
-        return;
-      }
-      basicLimit += limit;
-      modules.push({ benefitId: benefit.id, annualLimit: limit });
+    this.coverError = '';
+    this.moduleLimitErrors = {};
+    if (this.selectedBenefitIds.size === 0) {
+      this.coverError = 'Select at least one benefit.';
+      return;
     }
-    for (const benefit of this.addOnBenefits()) {
-      if (!this.selectedAddOnIds.has(benefit.id)) continue;
+    const selected = this.benefits.filter((benefit) => this.selectedBenefitIds.has(benefit.id));
+    const modules: { benefitId: string; annualLimit: number }[] = [];
+    let coreTotal = 0;
+    let ok = true;
+    for (const benefit of selected) {
       const limit = Number(this.moduleLimits[benefit.id] ?? 0);
-      if (!limit || limit > basicLimit) {
-        this.errorMessage = 'Add-on caps are required and cannot exceed Basic.';
-        return;
+      if (!limit || limit <= 0) {
+        this.moduleLimitErrors[benefit.id] = 'Annual cap is required and must be greater than zero.';
+        ok = false;
+      } else if (benefit.moduleKind === 'CORE') {
+        coreTotal += limit;
       }
-      modules.push({ benefitId: benefit.id, annualLimit: limit });
+      if (limit > 0) modules.push({ benefitId: benefit.id, annualLimit: limit });
+    }
+    if (coreTotal > 0) {
+      for (const benefit of selected) {
+        if (benefit.moduleKind !== 'ADD_ON') continue;
+        const limit = Number(this.moduleLimits[benefit.id] ?? 0);
+        if (limit > coreTotal) {
+          this.moduleLimitErrors[benefit.id] = `Cannot exceed core cover (${coreTotal.toLocaleString()} ETB).`;
+          ok = false;
+        }
+      }
+    }
+    if (!ok) {
+      this.coverError = 'Each selected benefit needs a valid annual cap.';
+      return;
     }
     this.savingModules = true;
     this.api.replaceModules(this.policy.id, modules).subscribe({
@@ -621,13 +837,11 @@ export class PolicyDetailComponent implements OnInit {
   }
 
   private syncModuleDraft(): void {
-    this.selectedAddOnIds = new Set();
+    this.selectedBenefitIds = new Set();
     this.moduleLimits = {};
     for (const module of this.policy?.modules ?? []) {
       this.moduleLimits[module.benefitId] = Number(module.annualLimit);
-      if (module.moduleKind !== 'CORE') {
-        this.selectedAddOnIds.add(module.benefitId);
-      }
+      this.selectedBenefitIds.add(module.benefitId);
     }
     for (const benefit of this.benefits) {
       if (this.moduleLimits[benefit.id] === undefined) {

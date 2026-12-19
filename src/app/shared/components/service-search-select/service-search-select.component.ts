@@ -46,6 +46,7 @@ export class ServiceSearchSelectComponent implements ControlValueAccessor, OnIni
   @Input() memberId: string | null = null;
   @Input() requiresPreauthOnly = false;
   @Input() excludePreauthRequired = false;
+  @Input() careSettingTypeId: string | null = null;
 
   @Output() serviceSelected = new EventEmitter<string>();
 
@@ -67,7 +68,12 @@ export class ServiceSearchSelectComponent implements ControlValueAccessor, OnIni
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['memberId'] || changes['requiresPreauthOnly'] || changes['excludePreauthRequired']) {
+    if (
+      changes['memberId'] ||
+      changes['requiresPreauthOnly'] ||
+      changes['excludePreauthRequired'] ||
+      changes['careSettingTypeId']
+    ) {
       this.fetchServices(this.searchQuery);
     }
   }
@@ -157,11 +163,11 @@ export class ServiceSearchSelectComponent implements ControlValueAccessor, OnIni
     this.loading = true;
     const request = this.requiresPreauthOnly
       ? this.memberId
-        ? this.api.searchPreauthServices(this.memberId, query)
+        ? this.api.searchPreauthServices(this.memberId, query, 20, this.careSettingTypeId)
         : null
       : this.excludePreauthRequired
         ? this.memberId
-          ? this.api.searchCheckinServices(this.memberId, query)
+          ? this.api.searchCheckinServices(this.memberId, query, 20, this.careSettingTypeId)
           : null
         : this.api.searchMedicalServices(query);
 

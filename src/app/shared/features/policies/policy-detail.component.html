@@ -8,7 +8,7 @@
   }
 </div>
 
-@if (errorMessage && !confirmPolicySave && !confirmCoverageSave && !confirmCoverageAction) {
+@if (errorMessage && !confirmPolicySave && !confirmCoverageSave && !confirmCoverageAction && !pendingSaveRow) {
   <div class="alert alert-error">{{ errorMessage }}</div>
 }
 
@@ -78,8 +78,14 @@
             <div><dt>Policy Name</dt><dd>{{ policy.policyName }}</dd></div>
             <div><dt>Network Type</dt><dd>{{ formatEnum(policy.networkType || 'IN_NETWORK') }}</dd></div>
             <div><dt>Age limit</dt><dd>{{ policy.maxPrincipalAge ?? '—' }}</dd></div>
-            <div><dt>Member share</dt><dd>{{ policy.memberSharePercent ? policy.memberSharePercent + '%' : '—' }}</dd></div>
-            <div><dt>Credit cutoff</dt><dd>{{ policy.creditCutoffPercent ? policy.creditCutoffPercent + '%' : '—' }}</dd></div>
+            @for (config of policy.careSettingConfigs ?? []; track config.careSettingTypeId) {
+              <div><dt>{{ config.careSettingName || config.careSettingCode }} base pay</dt><dd>{{ config.memberSharePercent }}%</dd></div>
+              <div><dt>{{ config.careSettingName || config.careSettingCode }} credit cutoff</dt><dd>{{ config.creditCutoffPercent }}%</dd></div>
+              <div>
+                <dt>{{ config.careSettingName || config.careSettingCode }} preauth</dt>
+                <dd>{{ config.requiresPreauthorization ? 'Required' : 'N/A' }}</dd>
+              </div>
+            }
             @if (isWalletPolicy()) {
               <div><dt>Policy Limit</dt><dd>{{ walletLimitDisplay() }}</dd></div>
               <div><dt>Coverage Scope</dt><dd>{{ formatEnum(policy.coverageScope || '—') }}</dd></div>
@@ -143,43 +149,40 @@
         }
       </section>
 
-      <section class="card detail-section span-2">
+      <section class="card detail-section">
         <h2>Cover</h2>
-        <p class="section-note">Bought modules and nested annual caps. Add-ons cannot exceed Basic.</p>
+        <p class="section-note">Tick every benefit on this contract. At least one is required; selected benefits need a cap greater than zero.</p>
         @if ((policy.modules ?? []).length === 0 && !portalConfig.canEditPolicy) {
           <p class="muted">No cover modules on this policy.</p>
         }
         @if (portalConfig.canEditPolicy) {
-          @for (benefit of coreBenefits(); track benefit.id) {
-            <div class="cover-row">
-              <span class="cover-name">{{ benefit.name }}</span>
-              <input
-                type="number"
-                class="form-control cover-limit"
-                [value]="moduleLimits[benefit.id] ?? ''"
-                min="0"
-                (input)="setModuleLimit(benefit.id, $any($event.target).value)"
-              />
-            </div>
+          @if (coverError) {
+            <div class="form-error">{{ coverError }}</div>
           }
-          @for (benefit of addOnBenefits(); track benefit.id) {
+          @for (benefit of benefits; track benefit.id) {
             <div class="cover-row">
               <label class="cover-check">
                 <input
                   type="checkbox"
-                  [checked]="isAddOnSelected(benefit.id)"
-                  (change)="toggleAddOn(benefit.id, $any($event.target).checked)"
+                  [checked]="isBenefitSelected(benefit.id)"
+                  (change)="toggleBenefit(benefit.id, $any($event.target).checked)"
                 />
                 {{ benefit.name }}
               </label>
-              @if (isAddOnSelected(benefit.id)) {
-                <input
-                  type="number"
-                  class="form-control cover-limit"
-                  [value]="moduleLimits[benefit.id] ?? ''"
-                  min="0"
-                  (input)="setModuleLimit(benefit.id, $any($event.target).value)"
-                />
+              @if (isBenefitSelected(benefit.id)) {
+                <div>
+                  <input
+                    type="number"
+                    class="form-control cover-limit"
+                    [value]="moduleLimits[benefit.id] ?? ''"
+                    min="0.01"
+                    (input)="setModuleLimit(benefit.id, $any($event.target).value)"
+                    [class.is-invalid]="!!moduleLimitErrors[benefit.id]"
+                  />
+                  @if (moduleLimitErrors[benefit.id]) {
+                    <div class="form-error">{{ moduleLimitErrors[benefit.id] }}</div>
+                  }
+                </div>
               }
             </div>
           }
@@ -212,7 +215,7 @@
         </dl>
       </section>
 
-      <section class="card detail-section span-2">
+      <section class="card detail-section">
         <h2>Insurer</h2>
         <p class="section-note">Contact the insurance company regarding coverage or policy administration.</p>
         <dl class="detail-list">
@@ -235,270 +238,274 @@
             @if (isWalletPolicy()) {
               Services included under this policy's shared limit. Preauthorization is configured per service.
             } @else {
-              Coverage rules link a medical service to a benefit under this policy.
+              Open a benefit to review its services. Add with the plus on the right. Annual service limits default to N/A.
             }
           </p>
-        </div>
-        <div class="section-header-actions">
-          @if (portalConfig.canManageCoverage && !editingCoverage && !showAddCoverageForm) {
-            <button type="button" class="btn-primary btn-sm" (click)="openAddCoverageForm()">
-              {{ isWalletPolicy() ? 'Add Services' : 'Add Benefit & Services' }}
-            </button>
-            @if (policy.coverage.length > 0) {
-              <button type="button" class="btn-secondary btn-sm" (click)="startCoverageEdit()">Edit</button>
-            }
-          }
         </div>
       </div>
 
-      @if (showAddCoverageForm) {
-        <form class="add-coverage-form" [formGroup]="addCoverageForm" (ngSubmit)="submitAddCoverage()">
-          <h3>{{ isWalletPolicy() ? 'Add covered services' : 'Add coverage rules' }}</h3>
-          <p class="section-note">
-            Select one or more medical services from the catalog. Services already on the policy are hidden.
-          </p>
-          @if (!isWalletPolicy()) {
-            <div class="form-grid bulk-settings-grid">
-              <div class="form-group">
-                <label class="form-label" for="coverage-benefit">Benefit</label>
-                <select id="coverage-benefit" class="form-control" formControlName="benefitId" (change)="onBulkBenefitChange()">
-                  <option value="">Select benefit...</option>
-                  @for (benefit of benefits; track benefit.id) {
-                    <option [value]="benefit.id">{{ benefitLabel(benefit) }}</option>
-                  }
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="coverage-limit">Annual Limit (ETB, optional)</label>
-                <input id="coverage-limit" type="number" class="form-control" formControlName="annualLimit" min="0" step="0.01" />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="coverage-scope">Coverage Scope</label>
-                <select id="coverage-scope" class="form-control" formControlName="coverageScope">
-                  @for (scope of coverageScopes; track scope) {
-                    <option [ngValue]="scope">{{ formatEnum(scope) }}</option>
-                  }
-                </select>
-              </div>
-            </div>
-          }
-
-          @if (!catalogsLoaded) {
-            <app-loading-spinner message="Loading services catalog..." />
-          } @else if (availableBulkServices().length === 0) {
-            <p class="muted">All catalog services are already included on this policy{{ !isWalletPolicy() && !addCoverageForm.controls.benefitId.value ? ' for the selected benefit' : '' }}.</p>
-          } @else {
-            <div class="bulk-selection-toolbar">
-              <span>{{ selectedBulkCount() }} selected</span>
-            </div>
-            <div class="table-container bulk-services-table">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th class="checkbox-col">
-                      <input
-                        type="checkbox"
-                        [checked]="allBulkServicesSelected()"
-                        [indeterminate]="someBulkServicesSelected()"
-                        (change)="toggleSelectAllBulk($any($event.target).checked)"
-                        aria-label="Select all services"
-                      />
-                    </th>
-                    <th>Code</th>
-                    <th>Service</th>
-                    <th>Preauth</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (service of availableBulkServices(); track service.id) {
-                    <tr [class.selected-row]="isBulkServiceSelected(service.id)">
-                      <td class="checkbox-col">
-                        <input
-                          type="checkbox"
-                          [checked]="isBulkServiceSelected(service.id)"
-                          (change)="toggleBulkService(service.id, $any($event.target).checked)"
-                          [attr.aria-label]="'Select ' + service.serviceName"
-                        />
-                      </td>
-                      <td>{{ service.serviceCode }}</td>
-                      <td>{{ service.serviceName }}</td>
-                      <td>
-                        <label class="toggle-label compact">
-                          <input
-                            type="checkbox"
-                            [(ngModel)]="bulkPreauthByServiceId[service.id]"
-                            [ngModelOptions]="{ standalone: true }"
-                            [disabled]="!isBulkServiceSelected(service.id)"
-                          />
-                          Required
-                        </label>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
-
-          <div class="form-actions">
-            <button type="button" class="btn-secondary btn-sm" (click)="cancelAddCoverage()">Cancel</button>
-            <button
-              type="submit"
-              class="btn-primary btn-sm"
-              [disabled]="addingCoverage || selectedBulkCount() === 0 || (!isWalletPolicy() && addCoverageForm.invalid) || !catalogsLoaded"
-            >
-              {{ addingCoverage ? 'Adding...' : 'Add Selected (' + selectedBulkCount() + ')' }}
-            </button>
-          </div>
-        </form>
-      }
-
-      @if (policy.coverage.length === 0 && !showAddCoverageForm) {
-        <p class="muted">No coverage rules configured for this policy.</p>
-      } @else if (!editingCoverage && !showAddCoverageForm) {
-        <div class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Service</th>
-                @if (!isWalletPolicy()) {
-                  <th>Benefit</th>
-                  <th>Annual Limit</th>
-                  <th>Scope</th>
-                }
-                <th>Preauth</th>
-                @if (portalConfig.canManageCoverage) {
-                  <th>Status</th>
-                  <th class="actions-col">Actions</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of policy.coverage; track row.id) {
-                <tr [class.preauth-row]="row.requiresPreauthorization" [class.inactive-row]="isCoverageInactive(row)">
-                  <td>
-                    <strong>{{ row.serviceName }}</strong>
-                    <div class="muted">{{ row.serviceCode }}</div>
-                  </td>
-                  @if (!isWalletPolicy()) {
-                    <td>
-                      {{ row.benefitName || '—' }}
-                      <div class="muted">{{ row.benefitCode || '—' }}</div>
-                    </td>
-                    <td>{{ lineAmount(row.annualLimit) | currency:'ETB':'symbol-narrow':'1.0-0' }}</td>
-                    <td>{{ formatEnum(row.coverageScope) }}</td>
-                  }
-                  <td>
-                    @if (row.requiresPreauthorization) {
-                      <span class="preauth-badge">Required</span>
-                    } @else {
-                      <span class="muted">Not required</span>
-                    }
-                  </td>
-                  @if (portalConfig.canManageCoverage) {
-                    <td>
-                      @if (isCoverageInactive(row)) {
-                        <span class="status-badge inactive">Inactive</span>
-                      } @else {
-                        <span class="status-badge active">Active</span>
-                      }
-                    </td>
-                    <td class="actions-col">
-                      @if (isCoverageInactive(row)) {
-                        <button
-                          type="button"
-                          class="btn-secondary btn-sm"
-                          [disabled]="coverageActionLoadingId === row.id"
-                          (click)="reactivateCoverage(row)"
-                        >
-                          {{ coverageActionLoadingId === row.id ? 'Working...' : 'Reactivate' }}
-                        </button>
-                      } @else {
-                        <button
-                          type="button"
-                          class="btn-secondary btn-sm"
-                          [disabled]="coverageActionLoadingId === row.id"
-                          (click)="requestDeactivateCoverage(row)"
-                        >
-                          Deactivate
-                        </button>
-                        <button
-                          type="button"
-                          class="btn-danger btn-sm"
-                          [disabled]="coverageActionLoadingId === row.id"
-                          (click)="requestRemoveCoverage(row)"
-                        >
-                          Remove
-                        </button>
-                      }
-                    </td>
-                  }
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <div class="table-container">
-          <table class="data-table editable-table">
-            <thead>
-              <tr>
-                <th>Service</th>
-                @if (!isWalletPolicy()) {
-                  <th>Benefit</th>
-                  <th>Annual Limit (ETB)</th>
-                  <th>Scope</th>
-                }
-                <th>Preauth</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of coverageDraft; track row.id) {
+      @if (isWalletPolicy()) {
+        @if (policy.coverage.length === 0) {
+          <p class="muted">No coverage rules configured for this policy.</p>
+        } @else {
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
                 <tr>
-                  <td>
-                    <strong>{{ row.serviceName }}</strong>
-                    <div class="muted">{{ row.serviceCode }}</div>
-                  </td>
-                  @if (!isWalletPolicy()) {
-                    <td>
-                      {{ row.benefitName || '—' }}
-                      <div class="muted">{{ row.benefitCode || '—' }}</div>
-                    </td>
-                    <td>
-                      <input
-                        class="form-control table-input"
-                        type="number"
-                        [(ngModel)]="row.annualLimit"
-                        min="0"
-                        step="0.01"
-                      />
-                    </td>
-                    <td>
-                      <select class="form-control table-input" [(ngModel)]="row.coverageScope">
-                        @for (scope of coverageScopes; track scope) {
-                          <option [ngValue]="scope">{{ formatEnum(scope) }}</option>
-                        }
-                      </select>
-                    </td>
+                  <th>Service</th>
+                  <th>Preauth</th>
+                  @if (portalConfig.canManageCoverage) {
+                    <th>Status</th>
+                    <th class="actions-col">Actions</th>
                   }
-                  <td>
-                    <label class="toggle-label">
-                      <input type="checkbox" [(ngModel)]="row.requiresPreauthorization" />
-                      Required
-                    </label>
-                  </td>
                 </tr>
+              </thead>
+              <tbody>
+                @for (row of policy.coverage; track row.id) {
+                  <tr [class.inactive-row]="isCoverageInactive(row)">
+                    <td>
+                      <strong>{{ row.serviceName }}</strong>
+                      <div class="muted">{{ row.serviceCode }}</div>
+                    </td>
+                    <td>
+                      @if (row.requiresPreauthorization) {
+                        <span class="preauth-badge">Required</span>
+                      } @else {
+                        <span class="muted">N/A</span>
+                      }
+                    </td>
+                    @if (portalConfig.canManageCoverage) {
+                      <td>
+                        <span class="status-badge" [class.active]="!isCoverageInactive(row)" [class.inactive]="isCoverageInactive(row)">
+                          {{ isCoverageInactive(row) ? 'Inactive' : 'Active' }}
+                        </span>
+                      </td>
+                      <td class="actions-col">
+                        @if (isCoverageInactive(row)) {
+                          <button type="button" class="btn-secondary btn-sm" (click)="reactivateCoverage(row)">Reactivate</button>
+                        } @else {
+                          <button type="button" class="btn-secondary btn-sm" (click)="requestDeactivateCoverage(row)">Deactivate</button>
+                          <button type="button" class="btn-danger btn-sm" (click)="requestRemoveCoverage(row)">Remove</button>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      } @else if (coverGroups().length === 0) {
+        <p class="muted">No benefits on this policy yet. Save cover on Overview first.</p>
+      } @else {
+        <div class="benefit-accordion">
+          @for (group of coverGroups(); track group.id) {
+            <article class="accordion-item" [class.open]="isAccordionOpen(group.id)">
+              <div class="accordion-header">
+                <button type="button" class="accordion-toggle" (click)="toggleAccordion(group.id)" [attr.aria-expanded]="isAccordionOpen(group.id)">
+                  <span class="accordion-chevron" aria-hidden="true"></span>
+                  <span class="accordion-title">
+                    <strong>{{ group.name }}</strong>
+                    <span class="muted">{{ group.code }} · {{ coverageForBenefit(group.id).length }} services · Scope {{ formatEnum(parentScope(group.id)) }}</span>
+                  </span>
+                </button>
+                @if (portalConfig.canManageCoverage) {
+                  <button
+                    type="button"
+                    class="accordion-add"
+                    (click)="openAddModal($event, group.id)"
+                    [attr.aria-label]="'Add services to ' + group.name"
+                    title="Add services"
+                  >
+                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                      <path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                  </button>
+                }
+              </div>
+              @if (isAccordionOpen(group.id)) {
+                <div class="accordion-body">
+                  @if (coverageForBenefit(group.id).length === 0) {
+                    <p class="muted accordion-empty">No services on this benefit yet. Use + to add from the catalog.</p>
+                  } @else {
+                    <div class="table-container">
+                      <table class="data-table editable-table">
+                        <thead>
+                          <tr>
+                            <th>Service</th>
+                            <th>Annual limit</th>
+                            <th>Scope</th>
+                            <th>Preauth</th>
+                            @if (portalConfig.canManageCoverage) {
+                              <th>Status</th>
+                              <th class="actions-col">Actions</th>
+                            }
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (row of pagedCoverage(group.id); track row.id) {
+                            <tr [class.inactive-row]="isCoverageInactive(row)">
+                              <td>
+                                <strong>{{ row.serviceName }}</strong>
+                                <div class="muted">{{ row.serviceCode }}</div>
+                              </td>
+                              <td>
+                                @if (portalConfig.canManageCoverage && !isCoverageInactive(row)) {
+                                  <input
+                                    class="form-control table-input"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    [value]="row.annualLimit ?? ''"
+                                    placeholder="N/A"
+                                    (input)="setRowLimit(row, $any($event.target).value)"
+                                  />
+                                } @else {
+                                  {{ limitDisplay(row.annualLimit) }}
+                                }
+                              </td>
+                              <td>{{ formatEnum(parentScope(group.id)) }}</td>
+                              <td>
+                                @if (portalConfig.canManageCoverage && !isCoverageInactive(row)) {
+                                  <label class="toggle-label compact">
+                                    <input
+                                      type="checkbox"
+                                      [ngModel]="row.requiresPreauthorization === true"
+                                      (ngModelChange)="setRowPreauth(row, $event)"
+                                    />
+                                    Required
+                                  </label>
+                                } @else if (row.requiresPreauthorization) {
+                                  <span class="preauth-badge">Required</span>
+                                } @else {
+                                  <span class="muted">N/A</span>
+                                }
+                              </td>
+                              @if (portalConfig.canManageCoverage) {
+                                <td>
+                                  <span class="status-badge" [class.active]="!isCoverageInactive(row)" [class.inactive]="isCoverageInactive(row)">
+                                    {{ isCoverageInactive(row) ? 'Inactive' : 'Active' }}
+                                  </span>
+                                </td>
+                                <td class="actions-col">
+                                  @if (isCoverageInactive(row)) {
+                                    <button type="button" class="btn-secondary btn-sm" (click)="reactivateCoverage(row)">Reactivate</button>
+                                  } @else {
+                                    <button
+                                      type="button"
+                                      class="btn-primary btn-sm"
+                                      [disabled]="savingRowId === row.id"
+                                      (click)="requestSaveCoverageRow(row)"
+                                    >
+                                      {{ savingRowId === row.id ? 'Saving...' : 'Save' }}
+                                    </button>
+                                    <button type="button" class="btn-secondary btn-sm" (click)="requestDeactivateCoverage(row)">Deactivate</button>
+                                    <button type="button" class="btn-danger btn-sm" (click)="requestRemoveCoverage(row)">Remove</button>
+                                  }
+                                </td>
+                              }
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="pagination-bar">
+                      <span class="pagination-info">{{ coverageRangeLabel(group.id) }}</span>
+                      <div class="pagination-actions">
+                        <button type="button" class="btn-secondary btn-sm" [disabled]="currentCoveragePage(group.id) <= 1" (click)="goCoveragePage(group.id, currentCoveragePage(group.id) - 1)">Previous</button>
+                        <span class="page-indicator">Page {{ currentCoveragePage(group.id) }} of {{ coveragePageCount(group.id) }}</span>
+                        <button type="button" class="btn-secondary btn-sm" [disabled]="currentCoveragePage(group.id) >= coveragePageCount(group.id)" (click)="goCoveragePage(group.id, currentCoveragePage(group.id) + 1)">Next</button>
+                      </div>
+                    </div>
+                  }
+                </div>
               }
-            </tbody>
-          </table>
-        </div>
-        <div class="form-actions">
-          <button type="button" class="btn-secondary btn-sm" (click)="cancelCoverageEdit()">Cancel</button>
-          <button type="button" class="btn-primary btn-sm" (click)="requestCoverageSave()">Save Changes</button>
+            </article>
+          }
         </div>
       }
     </section>
   }
+}
+
+@if (addModalOpen) {
+  <div class="service-modal-backdrop" (click)="closeAddModal()" aria-hidden="true"></div>
+  <div class="service-modal" role="dialog" aria-modal="true" aria-labelledby="add-services-title">
+    <header class="service-modal-header">
+      <div>
+        <p class="service-modal-kicker">Add to cover</p>
+        <h3 id="add-services-title">{{ addModalBenefitName() }}</h3>
+        <p class="muted">Pick services for this benefit. Already added rows are hidden. Scope matches the parent benefit. Annual limit defaults to N/A.</p>
+      </div>
+      <button type="button" class="icon-close" (click)="closeAddModal()" aria-label="Close">×</button>
+    </header>
+    <div class="service-modal-toolbar">
+      <label class="search-field">
+        <span class="visually-hidden">Search services</span>
+        <input
+          class="form-control"
+          type="search"
+          [(ngModel)]="addSearch"
+          placeholder="Search by name or code"
+          autofocus
+        />
+      </label>
+      <div class="service-modal-meta">
+        <span>{{ addSelectedIds.size }} selected</span>
+        <span class="dot">·</span>
+        <span>Scope {{ formatEnum(parentScope(addModalBenefitId || '')) }}</span>
+        <span class="dot">·</span>
+        <span>Limit N/A</span>
+      </div>
+    </div>
+    <div class="service-modal-body">
+      @if (!catalogsLoaded) {
+        <app-loading-spinner message="Loading catalog..." />
+      } @else if (availableAddServices().length === 0) {
+        <div class="service-empty">
+          <strong>Nothing left to add</strong>
+          <p>Every catalog service is already on this policy, or none match your search.</p>
+        </div>
+      } @else {
+        <div class="service-pick-list">
+          <label class="pick-row pick-row-all">
+            <input type="checkbox" [checked]="allAddServicesSelected()" (change)="toggleSelectAllAdd($any($event.target).checked)" />
+            Select all {{ availableAddServices().length }} shown
+          </label>
+          @for (service of availableAddServices(); track service.id) {
+            <label class="pick-row" [class.picked]="isAddServiceSelected(service.id)">
+              <input
+                type="checkbox"
+                [checked]="isAddServiceSelected(service.id)"
+                (change)="toggleAddService(service.id, $any($event.target).checked)"
+              />
+              <span class="pick-copy">
+                <strong>{{ service.serviceName }}</strong>
+                <span class="muted">{{ service.serviceCode }}{{ service.category ? ' · ' + service.category : '' }}</span>
+              </span>
+              @if (isAddServiceSelected(service.id)) {
+                <span class="pick-preauth" (click)="$event.stopPropagation()">
+                  <input type="checkbox" [(ngModel)]="addPreauthByServiceId[service.id]" />
+                  Preauth
+                </span>
+              }
+            </label>
+          }
+        </div>
+      }
+    </div>
+    <footer class="service-modal-footer">
+      <button type="button" class="btn-secondary" (click)="closeAddModal()">Cancel</button>
+      <button
+        type="button"
+        class="btn-primary"
+        [disabled]="addingCoverageFromModal || addSelectedIds.size === 0"
+        (click)="submitAddModal()"
+      >
+        {{ addingCoverageFromModal ? 'Adding...' : 'Add ' + addSelectedIds.size + ' service' + (addSelectedIds.size === 1 ? '' : 's') }}
+      </button>
+    </footer>
+  </div>
 }
 
 @if (confirmPolicySave) {
@@ -509,7 +516,9 @@
     </div>
     <div class="confirm-dialog-body">
       <p>You are about to update policy details for <strong>{{ policy?.policyNumber }}</strong>.</p>
-      <p class="confirm-warning">Please confirm these changes before saving.</p>
+      <p class="confirm-warning">
+        Updating this policy can affect ongoing claims, check-ins, and preauthorizations that already use it. Be sure these changes are correct before you continue.
+      </p>
       @if (errorMessage) {
         <div class="alert alert-error">{{ errorMessage }}</div>
       }
@@ -531,7 +540,9 @@
     </div>
     <div class="confirm-dialog-body">
       <p>You are about to update <strong>{{ coverageDraft.length }}</strong> coverage rule(s) for this policy.</p>
-      <p class="confirm-warning">Changes to limits, scope, and preauthorization will take effect immediately.</p>
+      <p class="confirm-warning">
+        Changes to limits, scope, and preauthorization can affect ongoing claims. Be sure before you save.
+      </p>
       @if (errorMessage) {
         <div class="alert alert-error">{{ errorMessage }}</div>
       }
@@ -540,6 +551,30 @@
       <button type="button" class="btn-secondary" (click)="confirmCoverageSave = false" [disabled]="savingCoverage">Cancel</button>
       <button type="button" class="btn-primary" (click)="confirmSaveCoverage()" [disabled]="savingCoverage">
         @if (savingCoverage) { Saving... } @else { Confirm Save }
+      </button>
+    </div>
+  </div>
+}
+
+@if (pendingSaveRow) {
+  <div class="confirm-backdrop" (click)="cancelSaveCoverageRow()" aria-hidden="true"></div>
+  <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-service-save-title">
+    <div class="confirm-dialog-header">
+      <h3 id="confirm-service-save-title">Save service changes?</h3>
+    </div>
+    <div class="confirm-dialog-body">
+      <p>You are about to update <strong>{{ pendingSaveRow.serviceName }}</strong> on this policy.</p>
+      <p class="confirm-warning">
+        This can affect ongoing claims that already use this service. Be sure before you save.
+      </p>
+      @if (errorMessage) {
+        <div class="alert alert-error">{{ errorMessage }}</div>
+      }
+    </div>
+    <div class="confirm-dialog-actions">
+      <button type="button" class="btn-secondary" (click)="cancelSaveCoverageRow()" [disabled]="savingRowId === pendingSaveRow.id">Cancel</button>
+      <button type="button" class="btn-primary" (click)="saveCoverageRow()" [disabled]="savingRowId === pendingSaveRow.id">
+        {{ savingRowId === pendingSaveRow.id ? 'Saving...' : 'Confirm save' }}
       </button>
     </div>
   </div>

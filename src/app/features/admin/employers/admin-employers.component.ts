@@ -1,6 +1,6 @@
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { ConfigService } from '../../../core/services/config.service';
@@ -11,7 +11,7 @@ import {
   CrudField,
 } from '../../../shared/components/admin-entity-crud/admin-entity-crud.component';
 import { ORG_CONTACT_CRUD_FIELDS } from '../../../shared/constants/org-contact-fields';
-import { Employer, FamilyGroup, Insurer, Member, PolicyListItem } from '../../../core/models';
+import { Employer, FamilyGroup, Member, PolicyListItem } from '../../../core/models';
 import { MemberRelationship } from '../../../core/models/enums';
 
 type EmployerRow = Employer & { policyCount: number };
@@ -54,9 +54,9 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
   private readonly api = inject(AdminApiService);
   private readonly config = inject(ConfigService);
   private readonly policyApi = inject(PolicyApiService);
+  private readonly router = inject(Router);
 
   items: EmployerRow[] = [];
-  insurers: Insurer[] = [];
   loading = true;
   saving = false;
   errorMessage = '';
@@ -74,12 +74,6 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
   expandedPolicyId: string | null = null;
   familyGroupsByPolicy: Record<string, FamilyGroup[]> = {};
   membersByFamily: Record<string, Member[]> = {};
-
-  showAddPolicy = false;
-  newPolicy = this.emptyPolicyForm();
-
-  editingPolicyId: string | null = null;
-  editPolicy = { policyName: '', effectiveDate: '', expiryDate: '', status: 'ACTIVE' };
 
   showAddFamilyForPolicyId: string | null = null;
   newFamilyCode = '';
@@ -107,7 +101,6 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
     { value: MemberRelationship.CHILD, label: 'Child' },
   ];
 
-  readonly policyStatuses = ['ACTIVE', 'INACTIVE', 'EXPIRED'];
   readonly memberStatuses = ['ACTIVE', 'INACTIVE', 'TERMINATED'];
 
   readonly columns: CrudColumn[] = [
@@ -125,18 +118,11 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
   ];
 
   ngOnInit(): void {
-    this.loadInsurers();
     this.load();
   }
 
   ngOnDestroy(): void {
     this.clearPendingLogo();
-  }
-
-  loadInsurers(): void {
-    this.api.getInsurers().subscribe({
-      next: (items) => { this.insurers = items.filter((row) => row.status === 'ACTIVE'); },
-    });
   }
 
   load(): void {
@@ -232,81 +218,14 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
   }
 
   startAddPolicy(): void {
-    this.showAddPolicy = true;
-    this.newPolicy = this.emptyPolicyForm();
-    this.panelError = '';
-  }
-
-  cancelAddPolicy(): void {
-    this.showAddPolicy = false;
-  }
-
-  submitNewPolicy(): void {
     if (!this.selectedEmployer) return;
-    const body = {
-      ...this.newPolicy,
-      employerId: this.selectedEmployer.id,
-      effectiveDate: this.newPolicy.effectiveDate || undefined,
-      expiryDate: this.newPolicy.expiryDate || undefined,
-    };
-    if (!body.insuranceCompanyId || !body.policyNumber.trim() || !body.policyName.trim()) {
-      this.panelError = 'Insurer, policy number, and policy name are required.';
-      return;
-    }
-
-    this.panelSaving = true;
-    this.panelError = '';
-    this.policyApi.createPolicy(body).subscribe({
-      next: () => {
-        this.panelSaving = false;
-        this.showAddPolicy = false;
-        this.load();
-        if (this.selectedEmployer) this.loadPolicies(this.selectedEmployer.id);
-      },
-      error: (err) => {
-        this.panelError = err.userMessage ?? 'Failed to create policy.';
-        this.panelSaving = false;
-      },
+    void this.router.navigate(['/portal/admin/policies/new'], {
+      queryParams: { employerId: this.selectedEmployer.id },
     });
   }
 
   startEditPolicy(policy: PolicyListItem): void {
-    this.editingPolicyId = policy.id;
-    this.editPolicy = {
-      policyName: policy.policyName,
-      effectiveDate: policy.effectiveDate?.slice(0, 10) ?? '',
-      expiryDate: policy.expiryDate?.slice(0, 10) ?? '',
-      status: policy.status,
-    };
-    this.panelError = '';
-  }
-
-  cancelEditPolicy(): void {
-    this.editingPolicyId = null;
-  }
-
-  submitEditPolicy(policyId: string): void {
-    this.panelSaving = true;
-    this.panelError = '';
-    this.policyApi.updatePolicy(policyId, {
-      policyName: this.editPolicy.policyName,
-      effectiveDate: this.editPolicy.effectiveDate || undefined,
-      expiryDate: this.editPolicy.expiryDate || undefined,
-      status: this.editPolicy.status,
-    }).subscribe({
-      next: () => {
-        this.panelSaving = false;
-        this.editingPolicyId = null;
-        if (this.selectedEmployer) {
-          this.loadPolicies(this.selectedEmployer.id);
-          this.load();
-        }
-      },
-      error: (err) => {
-        this.panelError = err.userMessage ?? 'Failed to update policy.';
-        this.panelSaving = false;
-      },
-    });
+    void this.router.navigate(['/portal/admin/policies', policy.id, 'edit']);
   }
 
   startAddFamily(policyId: string): void {
@@ -621,25 +540,12 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
     this.expandedPolicyId = null;
     this.familyGroupsByPolicy = {};
     this.membersByFamily = {};
-    this.showAddPolicy = false;
-    this.editingPolicyId = null;
     this.showAddFamilyForPolicyId = null;
     this.editingFamily = null;
     this.enrollTarget = null;
     this.dependentTarget = null;
     this.editingMember = null;
     this.panelError = '';
-  }
-
-  private emptyPolicyForm() {
-    return {
-      insuranceCompanyId: '',
-      policyNumber: '',
-      policyName: '',
-      effectiveDate: '',
-      expiryDate: '',
-      status: 'ACTIVE',
-    };
   }
 
   private emptyEnrollForm(relationshipType: string): EnrollForm {

@@ -9,6 +9,8 @@ export interface PolicyPortalConfig {
   canCreate: boolean;
   policiesListPath: string;
   policyDetailPath: (policyId: string) => string;
+  policyCreatePath: string;
+  policyEditPath: (policyId: string) => string;
   defaultBackPath: string;
 }
 
@@ -40,6 +42,8 @@ export function getPolicyPortalConfig(
       canCreate: true,
       policiesListPath: `${base}/insurers/${options.insurerId}`,
       policyDetailPath: (policyId) => `${base}/policies/${policyId}`,
+      policyCreatePath: `${base}/policies/new`,
+      policyEditPath: (policyId) => `${base}/policies/${policyId}/edit`,
       defaultBackPath: `${base}/insurers/${options.insurerId}`,
     };
   }
@@ -51,6 +55,8 @@ export function getPolicyPortalConfig(
     canCreate,
     policiesListPath: `${base}/policies`,
     policyDetailPath: (policyId) => `${base}/policies/${policyId}`,
+    policyCreatePath: `${base}/policies/new`,
+    policyEditPath: (policyId) => `${base}/policies/${policyId}/edit`,
     defaultBackPath: `${base}/policies`,
   };
 }

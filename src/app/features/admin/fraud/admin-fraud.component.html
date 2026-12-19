@@ -5,7 +5,6 @@
       <p class="subtitle">Review templates, then search and page through the rules that are live</p>
     </div>
     <div class="header-actions">
-      <button type="button" class="btn-secondary btn-sm" (click)="load()">Refresh</button>
       <button type="button" class="btn-primary btn-sm" (click)="openCreateBlank()">+ Create Rule</button>
     </div>
   </div>
@@ -101,17 +100,33 @@
                   </span>
                 </td>
                 <td class="actions-col" (click)="$event.stopPropagation()">
-                  <button type="button" class="btn-link" (click)="viewRule(rule)">View</button>
-                  <button type="button" class="btn-link" (click)="openEdit(rule)">Edit</button>
-                  <button
-                    type="button"
-                    class="btn-link"
-                    [class.btn-link-danger]="rule.isActive"
-                    (click)="toggleRule(rule)"
-                  >
-                    {{ rule.isActive ? 'Deactivate' : 'Activate' }}
-                  </button>
-                  <button type="button" class="btn-link btn-link-danger" (click)="deleteRule(rule, $event)">Delete</button>
+                  <div class="row-actions">
+                    <button type="button" class="icon-btn icon-btn-view" title="View" aria-label="View" (click)="viewRule(rule)">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                        <path d="M2.5 10s2.9-5.2 7.5-5.2S17.5 10 17.5 10s-2.9 5.2-7.5 5.2S2.5 10 2.5 10Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                        <circle cx="10" cy="10" r="2.15" stroke="currentColor" stroke-width="1.6"/>
+                      </svg>
+                    </button>
+                    <button type="button" class="icon-btn icon-btn-edit" title="Edit" aria-label="Edit" (click)="openEdit(rule)">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                        <path d="M12.4 4.6l2.9 2.9M4 16l3.1-.7L15.2 7.2a2.05 2.05 0 0 0-2.9-2.9L4.2 12.4 4 16Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="status-btn"
+                      [class.status-btn-danger]="rule.isActive"
+                      [class.status-btn-success]="!rule.isActive"
+                      (click)="toggleRule(rule)"
+                    >
+                      {{ rule.isActive ? 'Deactivate' : 'Activate' }}
+                    </button>
+                    <button type="button" class="icon-btn icon-btn-danger" title="Delete" aria-label="Delete" (click)="deleteRule(rule, $event)">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                        <path d="M4.5 6.5h11M8 6.5V5h4v1.5M7 9v5.5M10 9v5.5M13 9v5.5M6 6.5l.6 9.2a1 1 0 0 0 1 .8h4.8a1 1 0 0 0 1-.8l.6-9.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                  </div>
                 </td>
               </tr>
             }
@@ -140,27 +155,34 @@
     }
   </section>
 
-  <aside class="crud-panel card">
+</div>
+
+@if (mode !== 'empty') {
+  <div class="crud-modal-backdrop" (click)="cancelPanel()" aria-hidden="true"></div>
+  <aside class="crud-panel crud-modal" role="dialog" aria-modal="true" aria-labelledby="fraud-panel-title">
     <div class="panel-header">
-      <h3>
+      <h3 id="fraud-panel-title">
         @if (mode === 'create') { Create Fraud Rule }
         @else if (mode === 'edit') { Edit Fraud Rule }
-        @else if (mode === 'view') { Rule Details }
         @else { Rule Details }
       </h3>
-      @if (mode === 'view' && selectedRule) {
-        <button type="button" class="btn-secondary btn-sm" (click)="openEdit()">Edit</button>
-      }
+      <div class="panel-header-actions">
+        @if (mode === 'view' && selectedRule) {
+          <button type="button" class="icon-btn icon-btn-edit" title="Edit" aria-label="Edit" (click)="openEdit()">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+              <path d="M12.4 4.6l2.9 2.9M4 16l3.1-.7L15.2 7.2a2.05 2.05 0 0 0-2.9-2.9L4.2 12.4 4 16Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        }
+        <button type="button" class="icon-btn icon-btn-close" title="Close" aria-label="Close" (click)="cancelPanel()">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="panel-body">
-      @if (mode === 'empty') {
-        <div class="panel-empty">
-          <div class="panel-empty-icon">🔍</div>
-          <p>Select a rule to view details, or create one from a template.</p>
-        </div>
-      }
-
       @if (mode === 'view' && selectedRule) {
         <dl class="detail-list">
           <div class="detail-row"><dt>Rule Code</dt><dd>{{ selectedRule.ruleCode }}</dd></div>
@@ -174,15 +196,15 @@
         <div class="form-actions">
           <button
             type="button"
-            class="btn-sm"
-            [class.btn-danger]="selectedRule.isActive"
-            [class.btn-secondary]="!selectedRule.isActive"
+            class="status-btn"
+            [class.status-btn-danger]="selectedRule.isActive"
+            [class.status-btn-success]="!selectedRule.isActive"
             (click)="toggleRule(selectedRule)"
           >
             {{ selectedRule.isActive ? 'Deactivate' : 'Activate' }}
           </button>
-          <button type="button" class="btn-danger btn-sm" (click)="deleteRule(selectedRule)" [disabled]="saving">
-            Delete Rule
+          <button type="button" class="status-btn status-btn-danger" (click)="deleteRule(selectedRule)" [disabled]="saving">
+            Delete
           </button>
         </div>
       }
@@ -230,7 +252,7 @@
       }
     </div>
   </aside>
-</div>
+}
 
 @if (rulePendingDelete) {
   <div class="confirm-backdrop" (click)="cancelDelete()" aria-hidden="true"></div>

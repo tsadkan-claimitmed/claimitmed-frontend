@@ -1,0 +1,45 @@
+<div class="insurer-search-select" [class.disabled]="disabled">
+  <div class="search-field">
+    <span class="search-icon" aria-hidden="true">🔍</span>
+    <input
+      [id]="inputId"
+      type="search"
+      class="form-control search-input"
+      [placeholder]="placeholder"
+      [disabled]="disabled"
+      [ngModel]="searchQuery"
+      (ngModelChange)="onSearchInput($event)"
+      (focus)="onFocus()"
+      autocomplete="off"
+      role="combobox"
+      aria-autocomplete="list"
+      [attr.aria-expanded]="open"
+      [attr.aria-controls]="inputId + '-listbox'"
+    />
+    @if (searchQuery && !disabled) {
+      <button type="button" class="search-clear" (click)="clearSelection()" aria-label="Clear insurer">×</button>
+    }
+  </div>
+
+  @if (open && !disabled) {
+    <ul class="results-list" [id]="inputId + '-listbox'" role="listbox">
+      @if (loading) {
+        <li class="result-item muted">Searching...</li>
+      } @else if (results.length === 0) {
+        <li class="result-item muted">No insurers found</li>
+      } @else {
+        @for (insurer of results; track insurer.id) {
+          <li
+            role="option"
+            class="result-item"
+            [class.selected]="selectedInsurer?.id === insurer.id"
+            (mousedown)="selectInsurer(insurer)"
+          >
+            <strong>{{ insurer.name }}</strong>
+            <span class="insurer-code">{{ insurer.companyCode }}</span>
+          </li>
+        }
+      }
+    </ul>
+  }
+</div>

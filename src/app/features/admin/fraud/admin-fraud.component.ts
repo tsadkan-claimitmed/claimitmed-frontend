@@ -117,6 +117,11 @@ export class AdminFraudComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.searchHandler.destroy();
+    this.lockPageScroll(false);
+  }
+
+  private lockPageScroll(locked: boolean): void {
+    document.body.style.overflow = locked ? 'hidden' : '';
   }
 
   onSearchInput(value: string): void {
@@ -176,6 +181,7 @@ export class AdminFraudComponent implements OnInit, OnDestroy {
       isActive: true,
     });
     this.errorMessage = '';
+    this.lockPageScroll(true);
   }
 
   openCreateBlank(): void {
@@ -185,12 +191,14 @@ export class AdminFraudComponent implements OnInit, OnDestroy {
       ruleCode: '', ruleName: '', entityType: 'CLAIM', severity: 'MEDIUM', conditionJson: '{}', isActive: true,
     });
     this.errorMessage = '';
+    this.lockPageScroll(true);
   }
 
   viewRule(rule: FraudRule): void {
     this.selectedRule = rule;
     this.mode = 'view';
     this.errorMessage = '';
+    this.lockPageScroll(true);
   }
 
   openEdit(rule?: FraudRule): void {
@@ -206,11 +214,14 @@ export class AdminFraudComponent implements OnInit, OnDestroy {
       isActive: target.isActive,
     });
     this.errorMessage = '';
+    this.lockPageScroll(true);
   }
 
   cancelPanel(): void {
-    this.mode = this.selectedRule ? 'view' : 'empty';
+    this.mode = 'empty';
+    this.selectedRule = null;
     this.errorMessage = '';
+    this.lockPageScroll(false);
   }
 
   isSelected(rule: FraudRule): boolean {
@@ -233,7 +244,7 @@ export class AdminFraudComponent implements OnInit, OnDestroy {
       ruleCode: ruleCode!, ruleName: ruleName!, entityType: entityType!,
       conditionJson, severity: severity!, action: 'FLAG', isActive: isActive ?? true,
     }).subscribe({
-      next: () => { this.saving = false; this.mode = 'empty'; this.load(); },
+      next: () => { this.saving = false; this.mode = 'empty'; this.lockPageScroll(false); this.load(); },
       error: (err) => { this.errorMessage = err.userMessage ?? 'Failed to create rule.'; this.saving = false; },
     });
   }

@@ -9,6 +9,7 @@ import {
   PreviousMemberDiagnosis,
   EligibilityCheck,
   CoveragePool,
+  CareSettingType,
   TreatmentCase,
   TreatmentDetail,
   TreatmentDiagnosis,
@@ -29,9 +30,16 @@ export class ProviderApiService {
     return this.config.apiUrl;
   }
 
-  checkEligibility(nationalId: string): Observable<EligibilityCheck> {
-    const params = new HttpParams().set('national_id', nationalId);
+  checkEligibility(nationalId: string, careSettingTypeId?: string): Observable<EligibilityCheck> {
+    let params = new HttpParams().set('national_id', nationalId);
+    if (careSettingTypeId) {
+      params = params.set('care_setting_type_id', careSettingTypeId);
+    }
     return this.http.get<EligibilityCheck>(`${this.base}/eligibility/check`, { params });
+  }
+
+  listCareSettingTypes(): Observable<CareSettingType[]> {
+    return this.http.get<CareSettingType[]>(`${this.base}/care-setting-types`);
   }
 
   getCoverage(memberId: string): Observable<CoveragePool[]> {
@@ -55,6 +63,7 @@ export class ProviderApiService {
     treatmentReference?: string;
     treatmentDate?: string;
     treatingPhysician?: string;
+    careSettingTypeId: string;
     items: {
       medicalServiceId: string;
       quantity: number;
@@ -71,6 +80,7 @@ export class ProviderApiService {
     treatmentReference?: string;
     treatmentDate?: string;
     treatingPhysician?: string;
+    careSettingTypeId: string;
     items: {
       medicalServiceId: string;
       quantity: number;
@@ -88,6 +98,7 @@ export class ProviderApiService {
     treatmentDate?: string;
     treatingPhysician?: string;
     purpose?: string;
+    careSettingTypeId: string;
   }): Observable<TreatmentCase> {
     return this.http.post<TreatmentCase>(`${this.base}/treatments`, body);
   }
@@ -341,12 +352,34 @@ export class ProviderApiService {
     return this.http.get<MedicalService[]>(`${this.base}/medical-services`, { params });
   }
 
-  searchPreauthServices(memberId: string, search = '', limit = 20): Observable<MedicalService[]> {
-    return this.searchMemberServices(`${this.base}/treatments/preauth-services`, memberId, search, limit);
+  searchPreauthServices(
+    memberId: string,
+    search = '',
+    limit = 20,
+    careSettingTypeId?: string | null,
+  ): Observable<MedicalService[]> {
+    return this.searchMemberServices(
+      `${this.base}/treatments/preauth-services`,
+      memberId,
+      search,
+      limit,
+      careSettingTypeId,
+    );
   }
 
-  searchCheckinServices(memberId: string, search = '', limit = 20): Observable<MedicalService[]> {
-    return this.searchMemberServices(`${this.base}/treatments/checkin-services`, memberId, search, limit);
+  searchCheckinServices(
+    memberId: string,
+    search = '',
+    limit = 20,
+    careSettingTypeId?: string | null,
+  ): Observable<MedicalService[]> {
+    return this.searchMemberServices(
+      `${this.base}/treatments/checkin-services`,
+      memberId,
+      search,
+      limit,
+      careSettingTypeId,
+    );
   }
 
   private searchMemberServices(
@@ -354,12 +387,16 @@ export class ProviderApiService {
     memberId: string,
     search: string,
     limit: number,
+    careSettingTypeId?: string | null,
   ): Observable<MedicalService[]> {
     let params = new HttpParams()
       .set('memberId', memberId)
       .set('limit', String(limit));
     if (search.trim()) {
       params = params.set('search', search.trim());
+    }
+    if (careSettingTypeId) {
+      params = params.set('careSettingTypeId', careSettingTypeId);
     }
     return this.http.get<MedicalService[]>(url, { params });
   }
@@ -368,10 +405,17 @@ export class ProviderApiService {
     return this.http.get<MedicalService>(`${this.base}/medical-services/${id}`);
   }
 
-  getServiceFee(memberId: string, medicalServiceId: string): Observable<ServiceFeeLookup> {
-    const params = new HttpParams()
+  getServiceFee(
+    memberId: string,
+    medicalServiceId: string,
+    careSettingTypeId?: string | null,
+  ): Observable<ServiceFeeLookup> {
+    let params = new HttpParams()
       .set('memberId', memberId)
       .set('medicalServiceId', medicalServiceId);
+    if (careSettingTypeId) {
+      params = params.set('careSettingTypeId', careSettingTypeId);
+    }
     return this.http.get<ServiceFeeLookup>(`${this.base}/treatments/service-fee`, { params });
   }
 }

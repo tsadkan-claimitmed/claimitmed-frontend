@@ -1,4 +1,5 @@
 @use 'styles/variables' as *;
+@use 'styles/crud-actions';
 
 .header-row {
   display: flex;
@@ -184,28 +185,57 @@
 
 .crud-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: $spacing-lg;
   align-items: start;
 }
 
-.crud-panel {
-  position: sticky;
-  top: $spacing-md;
-  min-height: 420px;
+.crud-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 900;
+}
+
+.crud-panel.crud-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 901;
+  display: flex;
+  flex-direction: column;
+  width: min(92vw, 560px);
+  max-height: min(88vh, 760px);
+  overflow: hidden;
+  background: $color-white;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-md, 0 20px 40px rgba(15, 23, 42, 0.18);
+}
+
+.panel-header-actions {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .panel-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: $spacing-lg;
+  flex: 0 0 auto;
+  padding: 0.9rem 1rem;
   border-bottom: 1px solid $color-gray-200;
+  background: $color-white;
 
   h3 { margin: 0; font-size: $font-size-lg; }
 }
 
 .panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
   padding: $spacing-lg;
 }
 
@@ -233,7 +263,7 @@
 
 .mono { font-family: ui-monospace, monospace; font-size: $font-size-xs; }
 
-.actions-col { white-space: nowrap; width: 220px; }
+.actions-col { white-space: nowrap; width: 1%; }
 
 .btn-link {
   background: none;
@@ -364,7 +394,5 @@ tbody tr {
 }
 
 @media (max-width: 960px) {
-  .crud-layout { grid-template-columns: 1fr; }
-  .crud-panel { position: static; min-height: auto; }
   .pagination-bar { flex-direction: column; align-items: flex-start; }
 }

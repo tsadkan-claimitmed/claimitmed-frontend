@@ -462,6 +462,7 @@
                     [memberId]="treatment.memberId"
                     [requiresPreauthOnly]="isPreauthRequest()"
                     [excludePreauthRequired]="!isPreauthRequest()"
+                    [careSettingTypeId]="treatment.careSettingTypeId ?? null"
                     [placeholder]="isPreauthRequest() ? 'Search services that require preauthorization...' : 'Search check-in services...'"
                     (serviceSelected)="onServiceSelected($event)"
                   />

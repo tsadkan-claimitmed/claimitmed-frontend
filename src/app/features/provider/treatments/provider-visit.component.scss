@@ -348,6 +348,37 @@
   border-top: 1px solid $color-gray-200;
 }
 
+.pay-banner {
+  margin: $spacing-md 0;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  border: 1px solid $color-gray-200;
+
+  p {
+    margin: $spacing-xs 0 0;
+  }
+}
+
+.pay-banner-copay {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+}
+
+.pay-banner-cutoff {
+  background: #fff7ed;
+  border-color: #fdba74;
+}
+
+.pay-banner-exhausted {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.pay-meta {
+  font-size: $font-size-sm;
+  color: $color-gray-600;
+}
+
 @media (max-width: 768px) {
   .eligibility-identity {
     flex-direction: column;

@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { ConfigService } from './config.service';
 import {
   Benefit,
+  CareSettingType,
   MedicalService,
   Diagnosis,
   Insurer,
@@ -90,6 +91,26 @@ export class AdminApiService {
 
   updateBenefit(id: string, body: { name?: string; description?: string }): Observable<Benefit> {
     return this.http.patch<Benefit>(`${this.base}/benefits/${id}`, body);
+  }
+
+  getCareSettingTypes(): Observable<CareSettingType[]> {
+    return this.http.get<CareSettingType[]>(`${this.base}/care-setting-types`);
+  }
+
+  createCareSettingType(body: {
+    code: string;
+    name: string;
+    sortOrder?: number;
+    active?: boolean;
+  }): Observable<CareSettingType> {
+    return this.http.post<CareSettingType>(`${this.base}/care-setting-types`, body);
+  }
+
+  updateCareSettingType(
+    id: string,
+    body: { name?: string; sortOrder?: number; active?: boolean },
+  ): Observable<CareSettingType> {
+    return this.http.patch<CareSettingType>(`${this.base}/care-setting-types/${id}`, body);
   }
 
   // Medical Services

@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { ConfigService } from './config.service';
 import {
   Employer,
+  Insurer,
   FamilyGroup,
   Member,
   Policy,
@@ -15,6 +16,7 @@ import {
   PaginatedResponse,
   Benefit,
   MedicalService,
+  CareSettingType,
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -53,8 +55,26 @@ export class PolicyApiService {
     memberSharePercent?: number;
     creditCutoffPercent?: number;
     modules?: { benefitId: string; annualLimit: number; careSetting?: string; coverageScope?: string }[];
+    careSettingConfigs: {
+      careSettingTypeId: string;
+      memberSharePercent: number;
+      creditCutoffPercent: number;
+      requiresPreauthorization?: boolean;
+    }[];
   }): Observable<Policy> {
     return this.http.post<Policy>(`${this.base}/policies`, body);
+  }
+
+  searchInsurers(query = '', limit = 20): Observable<Insurer[]> {
+    let params = new HttpParams().set('limit', String(limit));
+    if (query.trim()) {
+      params = params.set('q', query.trim());
+    }
+    return this.http.get<Insurer[]>(`${this.base}/insurers/search`, { params });
+  }
+
+  getInsurer(insurerId: string): Observable<Insurer> {
+    return this.http.get<Insurer>(`${this.base}/insurers/${insurerId}`);
   }
 
   searchEmployers(query = '', limit = 20): Observable<Employer[]> {
@@ -155,6 +175,12 @@ export class PolicyApiService {
       maxPrincipalAge?: number | null;
       memberSharePercent?: number | null;
       creditCutoffPercent?: number | null;
+      careSettingConfigs?: {
+        careSettingTypeId: string;
+        memberSharePercent: number;
+        creditCutoffPercent: number;
+        requiresPreauthorization?: boolean;
+      }[];
     },
   ): Observable<Policy> {
     return this.http.patch<Policy>(`${this.base}/policies/${policyId}`, body);
@@ -164,8 +190,8 @@ export class PolicyApiService {
     policyId: string,
     coverageId: string,
     body: {
-      requiresPreauthorization?: boolean;
-      annualLimit?: number;
+      requiresPreauthorization?: boolean | null;
+      annualLimit?: number | null;
       coverageScope?: string;
       status?: string;
     },
@@ -186,7 +212,7 @@ export class PolicyApiService {
       medicalServiceId: string;
       benefitId?: string;
       annualLimit?: number;
-      requiresPreauthorization?: boolean;
+      requiresPreauthorization?: boolean | null;
       coverageScope?: string;
     },
   ): Observable<PolicyServiceCoverage> {
@@ -197,9 +223,9 @@ export class PolicyApiService {
     policyId: string,
     body: {
       benefitId?: string;
-      annualLimit?: number;
+      annualLimit?: number | null;
       coverageScope?: string;
-      services: { medicalServiceId: string; requiresPreauthorization?: boolean }[];
+      services: { medicalServiceId: string; requiresPreauthorization?: boolean | null }[];
     },
   ): Observable<{ created: PolicyServiceCoverage[]; skippedCount: number }> {
     return this.http.post<{ created: PolicyServiceCoverage[]; skippedCount: number }>(
@@ -217,6 +243,10 @@ export class PolicyApiService {
 
   listBenefits(): Observable<Benefit[]> {
     return this.http.get<Benefit[]>(`${this.base}/benefits`);
+  }
+
+  listCareSettingTypes(): Observable<CareSettingType[]> {
+    return this.http.get<CareSettingType[]>(`${this.base}/care-setting-types`);
   }
 
   listMedicalServices(): Observable<MedicalService[]> {

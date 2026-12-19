@@ -33,51 +33,6 @@
           <div class="panel-alert">{{ panelError }}</div>
         }
 
-        @if (showAddPolicy) {
-          <form class="inline-form" (ngSubmit)="submitNewPolicy()">
-            <h4>New Policy</h4>
-            <div class="form-grid">
-              <label>
-                <span>Insurer</span>
-                <select [(ngModel)]="newPolicy.insuranceCompanyId" name="insurer" required>
-                  <option value="">Select insurer</option>
-                  @for (insurer of insurers; track insurer.id) {
-                    <option [value]="insurer.id">{{ insurer.name }} ({{ insurer.companyCode }})</option>
-                  }
-                </select>
-              </label>
-              <label>
-                <span>Policy Number</span>
-                <input [(ngModel)]="newPolicy.policyNumber" name="policyNumber" required />
-              </label>
-              <label>
-                <span>Policy Name</span>
-                <input [(ngModel)]="newPolicy.policyName" name="policyName" required />
-              </label>
-              <label>
-                <span>Effective Date</span>
-                <input type="date" [(ngModel)]="newPolicy.effectiveDate" name="effectiveDate" />
-              </label>
-              <label>
-                <span>Expiry Date</span>
-                <input type="date" [(ngModel)]="newPolicy.expiryDate" name="expiryDate" />
-              </label>
-              <label>
-                <span>Status</span>
-                <select [(ngModel)]="newPolicy.status" name="status">
-                  @for (status of policyStatuses; track status) {
-                    <option [value]="status">{{ status }}</option>
-                  }
-                </select>
-              </label>
-            </div>
-            <div class="form-actions">
-              <button type="button" class="btn btn-secondary btn-sm" (click)="cancelAddPolicy()">Cancel</button>
-              <button type="submit" class="btn btn-primary btn-sm" [disabled]="panelSaving">Create Policy</button>
-            </div>
-          </form>
-        }
-
         @if (policiesLoading) {
           <p class="panel-hint">Loading policies...</p>
         } @else if (!policies.length) {
@@ -93,40 +48,9 @@
                 <div class="policy-actions">
                   <span class="badge" [class.badge-approved]="policy.status === 'ACTIVE'">{{ policy.status }}</span>
                   <button type="button" class="btn btn-secondary btn-sm" (click)="startEditPolicy(policy)">Edit</button>
-                  <a [routerLink]="['/admin/policies', policy.id]" class="btn btn-secondary btn-sm">Coverage</a>
+                  <a [routerLink]="['/portal/admin/policies', policy.id]" class="btn btn-secondary btn-sm">Coverage</a>
                 </div>
               </header>
-
-              @if (editingPolicyId === policy.id) {
-                <form class="inline-form nested" (ngSubmit)="submitEditPolicy(policy.id)">
-                  <div class="form-grid">
-                    <label>
-                      <span>Policy Name</span>
-                      <input [(ngModel)]="editPolicy.policyName" name="editPolicyName" required />
-                    </label>
-                    <label>
-                      <span>Effective Date</span>
-                      <input type="date" [(ngModel)]="editPolicy.effectiveDate" name="editEffectiveDate" />
-                    </label>
-                    <label>
-                      <span>Expiry Date</span>
-                      <input type="date" [(ngModel)]="editPolicy.expiryDate" name="editExpiryDate" />
-                    </label>
-                    <label>
-                      <span>Status</span>
-                      <select [(ngModel)]="editPolicy.status" name="editPolicyStatus">
-                        @for (status of policyStatuses; track status) {
-                          <option [value]="status">{{ status }}</option>
-                        }
-                      </select>
-                    </label>
-                  </div>
-                  <div class="form-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" (click)="cancelEditPolicy()">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm" [disabled]="panelSaving">Save Policy</button>
-                  </div>
-                </form>
-              }
 
               @if (expandedPolicyId === policy.id) {
                 <div class="family-section">

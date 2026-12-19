@@ -1,0 +1,102 @@
+@use 'styles/variables' as *;
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: $color-gray-600;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+
+  svg {
+    display: block;
+  }
+
+  &:hover:not(:disabled) {
+    background: $color-gray-100;
+    color: $color-primary-700;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.icon-btn-view:hover:not(:disabled) {
+  color: $color-info;
+  background: #eff6ff;
+}
+
+.icon-btn-edit:hover:not(:disabled) {
+  color: $color-primary-700;
+  background: $color-primary-50;
+}
+
+.icon-btn-close:hover:not(:disabled) {
+  color: $color-gray-900;
+  background: $color-gray-100;
+}
+
+.icon-btn-danger {
+  color: $color-error;
+
+  &:hover:not(:disabled) {
+    color: #991b1b;
+    background: #fef2f2;
+  }
+}
+
+.status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2rem;
+  padding: 0 0.7rem;
+  border: none;
+  border-radius: 0.5rem;
+  font: inherit;
+  font-size: $font-size-xs;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, box-shadow 0.15s;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.status-btn-danger {
+  background: $color-error;
+  color: $color-white;
+
+  &:hover:not(:disabled) {
+    background: #991b1b;
+    box-shadow: 0 1px 2px rgba(185, 28, 28, 0.25);
+  }
+}
+
+.status-btn-success {
+  background: $color-success;
+  color: $color-white;
+
+  &:hover:not(:disabled) {
+    background: #065f46;
+    box-shadow: 0 1px 2px rgba(4, 120, 87, 0.25);
+  }
+}

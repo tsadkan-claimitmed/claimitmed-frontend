@@ -1,10 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule, CurrencyPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ConfigService } from '../../../core/services/config.service';
 import { ProviderApiService } from '../../../core/services/provider-api.service';
-import { EligibilityCheck, CoveragePool } from '../../../core/models';
+import { CareSettingType, CoveragePool, EligibilityCheck } from '../../../core/models';
 import { CoverageLimitModel, TreatmentCasePurpose, TreatmentListTab } from '../../../core/models/enums';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { PhotoLightboxComponent } from '../../../shared/components/photo-lightbox/photo-lightbox.component';
@@ -18,7 +18,7 @@ type VisitStep = 'eligibility' | 'coverage';
   templateUrl: './provider-visit.component.html',
   styleUrl: './provider-visit.component.scss',
 })
-export class ProviderVisitComponent {
+export class ProviderVisitComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ProviderApiService);
   private readonly config = inject(ConfigService);
@@ -39,11 +39,26 @@ export class ProviderVisitComponent {
   openCheckinId: string | null = null;
   eligibility: EligibilityCheck | null = null;
   coverage: CoveragePool[] = [];
+  careSettingTypes: CareSettingType[] = [];
   viewingPhotoUrl: string | null = null;
 
   eligibilityForm = this.fb.group({
     nationalId: ['', [Validators.required, Validators.minLength(5)]],
+    careSettingTypeId: ['', Validators.required],
   });
+
+  ngOnInit(): void {
+    this.api.listCareSettingTypes().subscribe({
+      next: (types) => {
+        this.careSettingTypes = types.filter((type) => type.active).sort((a, b) => a.sortOrder - b.sortOrder);
+        const outpatient = this.careSettingTypes.find((type) => type.code === 'OUTPATIENT');
+        const preset = outpatient?.id ?? this.careSettingTypes[0]?.id ?? '';
+        if (preset) {
+          this.eligibilityForm.patchValue({ careSettingTypeId: preset });
+        }
+      },
+    });
+  }
 
   checkEligibility(): void {
     if (this.eligibilityForm.invalid) return;
@@ -51,7 +66,8 @@ export class ProviderVisitComponent {
     this.errorMessage = '';
     this.openCheckinId = null;
     const nationalId = this.eligibilityForm.getRawValue().nationalId!.trim();
-    this.api.checkEligibility(nationalId).subscribe({
+    const careSettingTypeId = this.eligibilityForm.getRawValue().careSettingTypeId!;
+    this.api.checkEligibility(nationalId, careSettingTypeId).subscribe({
       next: (result) => {
         this.eligibility = result;
         if (!result.eligible) {
@@ -98,6 +114,8 @@ export class ProviderVisitComponent {
       memberId: this.eligibility.memberId,
       treatmentDate: new Date().toISOString().slice(0, 10),
       purpose: this.isPreauthRequest ? TreatmentCasePurpose.PREAUTH : TreatmentCasePurpose.VISIT,
+      careSettingTypeId: this.eligibility.careSettingTypeId
+        || this.eligibilityForm.getRawValue().careSettingTypeId!,
     }).subscribe({
       next: (treatment) => {
         const base = this.isPreauthRequest ? '/portal/provider/preauth' : '/portal/provider/treatments';
@@ -195,5 +213,17 @@ export class ProviderVisitComponent {
   policyNetworkTypeLabel(): string {
     const value = this.eligibility?.policyNetworkType ?? 'IN_NETWORK';
     return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  payBannerClass(): string {
+    if (this.eligibility?.fullyUtilized) return 'pay-banner pay-banner-exhausted';
+    if (this.eligibility?.reimbursementOnly) return 'pay-banner pay-banner-cutoff';
+    return 'pay-banner pay-banner-copay';
+  }
+
+  payBannerTitle(): string {
+    if (this.eligibility?.fullyUtilized) return 'Cover fully used';
+    if (this.eligibility?.reimbursementOnly) return 'Cashless credit stopped';
+    return 'Member share';
   }
 }

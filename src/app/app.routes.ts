@@ -123,14 +123,26 @@ export const routes: Routes = [
         loadComponent: () => import('./features/insurer/dashboard/insurer-dashboard.component').then(m => m.InsurerDashboardComponent),
       },
       {
-        path: 'insurer/policies',
+        path: 'insurer/policies/new',
         canActivate: [insurerGuard],
-        loadComponent: () => import('./features/insurer/policies/insurer-policies.component').then(m => m.InsurerPoliciesComponent),
+        loadComponent: () => import('./features/insurer/policies/insurer-policy-form-page.component').then(m => m.InsurerPolicyFormPageComponent),
+        data: { formMode: 'create' },
+      },
+      {
+        path: 'insurer/policies/:id/edit',
+        canActivate: [insurerGuard],
+        loadComponent: () => import('./features/insurer/policies/insurer-policy-form-page.component').then(m => m.InsurerPolicyFormPageComponent),
+        data: { formMode: 'edit' },
       },
       {
         path: 'insurer/policies/:id',
         canActivate: [insurerGuard],
         loadComponent: () => import('./features/insurer/policies/insurer-policy-detail-page.component').then(m => m.InsurerPolicyDetailPageComponent),
+      },
+      {
+        path: 'insurer/policies',
+        canActivate: [insurerGuard],
+        loadComponent: () => import('./features/insurer/policies/insurer-policies.component').then(m => m.InsurerPoliciesComponent),
       },
       {
         path: 'insurer/network',
@@ -250,19 +262,36 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/diagnoses/admin-diagnoses.component').then(m => m.AdminDiagnosesComponent),
       },
       {
+        path: 'admin/care-settings',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/care-settings/admin-care-settings.component').then(m => m.AdminCareSettingsComponent),
+      },
+      {
         path: 'admin/insurers',
         canActivate: [adminGuard],
         loadComponent: () => import('./features/admin/insurers/admin-insurers.component').then(m => m.AdminInsurersComponent),
       },
       {
-        path: 'admin/policies',
+        path: 'admin/policies/new',
         canActivate: [adminGuard],
-        loadComponent: () => import('./features/admin/policies/admin-policies.component').then(m => m.AdminPoliciesComponent),
+        loadComponent: () => import('./features/admin/policies/admin-policy-form-page.component').then(m => m.AdminPolicyFormPageComponent),
+        data: { formMode: 'create' },
+      },
+      {
+        path: 'admin/policies/:id/edit',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/policies/admin-policy-form-page.component').then(m => m.AdminPolicyFormPageComponent),
+        data: { formMode: 'edit' },
       },
       {
         path: 'admin/policies/:id',
         canActivate: [adminGuard],
         loadComponent: () => import('./features/admin/policies/admin-policy-detail-page.component').then(m => m.AdminPolicyDetailPageComponent),
+      },
+      {
+        path: 'admin/policies',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/policies/admin-policies.component').then(m => m.AdminPoliciesComponent),
       },
       {
         path: 'admin/employers',

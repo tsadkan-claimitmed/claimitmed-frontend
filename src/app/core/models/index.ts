@@ -201,7 +201,7 @@ export interface ClaimPolicyCoverageItem {
   benefitId?: string | null;
   benefitName?: string | null;
   annualLimit?: string | null;
-  requiresPreauthorization: boolean;
+  requiresPreauthorization: boolean | null;
   coverageScope?: string | null;
   status: string;
 }
@@ -363,7 +363,7 @@ export interface MemberCoveredService {
   benefitCode: string | null;
   annualLimit: string | null;
   coverageScope: string | null;
-  requiresPreauthorization: boolean;
+  requiresPreauthorization: boolean | null;
 }
 
 export interface MemberPolicyOrgSummary {
@@ -434,6 +434,17 @@ export interface EligibilityCheck {
   photoUrl?: string | null;
   eligible: boolean;
   ineligibilityReasons: string[];
+  cashlessAllowed?: boolean;
+  reimbursementOnly?: boolean;
+  fullyUtilized?: boolean;
+  memberSharePercent?: string | null;
+  creditCutoffPercent?: string | null;
+  utilizationPercent?: number | null;
+  careSettingTypeId?: string | null;
+  careSettingCode?: string | null;
+  careSettingName?: string | null;
+  memberPayCopy?: string;
+  cashlessRefusalReason?: string | null;
   visitDate?: string;
 }
 
@@ -449,6 +460,25 @@ export interface PolicyModule {
   annualLimit: string;
   coverageScope: string;
   status: string;
+}
+
+export interface CareSettingType {
+  id: string;
+  code: string;
+  name: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PolicyCareSettingConfig {
+  id?: string;
+  policyId?: string;
+  careSettingTypeId: string;
+  careSettingCode?: string;
+  careSettingName?: string;
+  memberSharePercent: string | number;
+  creditCutoffPercent: string | number;
+  requiresPreauthorization?: boolean;
 }
 
 export interface Policy {
@@ -468,6 +498,7 @@ export interface Policy {
   maxPrincipalAge?: number | null;
   memberSharePercent?: string | null;
   creditCutoffPercent?: string | null;
+  careSettingConfigs?: PolicyCareSettingConfig[];
 }
 
 export interface PolicyServiceCoverage {
@@ -476,7 +507,7 @@ export interface PolicyServiceCoverage {
   medicalServiceId: string;
   benefitId: string | null;
   annualLimit: string | null;
-  requiresPreauthorization: boolean;
+  requiresPreauthorization: boolean | null;
   coverageScope?: string | null;
   status?: string;
   createdAt?: string;
@@ -522,6 +553,7 @@ export interface PolicyDetail {
   maxPrincipalAge?: number | null;
   memberSharePercent?: string | null;
   creditCutoffPercent?: string | null;
+  careSettingConfigs?: PolicyCareSettingConfig[];
   status: string;
   createdAt: string;
   employer: PolicyOrgSummary;
@@ -817,6 +849,7 @@ export interface TreatmentCase {
   cancelledAt?: string | null;
   sourcePreauthId?: string | null;
   linkedVisitId?: string | null;
+  careSettingTypeId?: string | null;
   totalEstimatedAmount?: string | null;
   items?: TreatmentItem[];
   diagnoses?: TreatmentDiagnosis[];

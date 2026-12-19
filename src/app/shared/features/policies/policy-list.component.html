@@ -5,8 +5,8 @@
       <p class="subtitle">{{ subtitle }}</p>
     </div>
     @if (portalConfig.canCreate) {
-      <button type="button" class="btn-primary btn-sm" (click)="toggleCreateForm()">
-        {{ showCreateForm ? 'Cancel' : 'Create Policy' }}
+      <button type="button" class="btn-primary btn-sm" (click)="openCreate()">
+        Create Policy
       </button>
     }
   </div>
@@ -16,129 +16,11 @@
       <h2>{{ pageTitle }}</h2>
       <p class="subtitle">{{ subtitle }}</p>
     </div>
-    <button type="button" class="btn-secondary btn-sm" (click)="reload()">Refresh</button>
   </div>
 }
 
 @if (errorMessage) {
   <div class="alert alert-error">{{ errorMessage }}</div>
-}
-
-@if (showCreateForm && portalConfig.canCreate) {
-  <div class="card create-card">
-    <div class="card-body">
-      <h2 class="create-title">New Policy</h2>
-      @if (createErrorMessage) {
-        <div class="alert alert-error">{{ createErrorMessage }}</div>
-      }
-      <form [formGroup]="createForm" (ngSubmit)="submitCreatePolicy()">
-        <div class="create-grid">
-          <div class="form-group span-2">
-            <label class="form-label" for="create-employer">Employer</label>
-            <app-employer-search-select
-              inputId="create-employer"
-              formControlName="employerId"
-              placeholder="Search employer by name or code..."
-            />
-            @if (createForm.controls.employerId.touched && createForm.controls.employerId.invalid) {
-              <small class="field-error">Employer is required.</small>
-            }
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="create-policy-number">Policy Number</label>
-            <input id="create-policy-number" class="form-control" formControlName="policyNumber" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="create-policy-name">Policy Name</label>
-            <input id="create-policy-name" class="form-control" formControlName="policyName" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="create-effective-date">Effective Date</label>
-            <input id="create-effective-date" type="date" class="form-control" formControlName="effectiveDate" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="create-expiry-date">Expiry Date</label>
-            <input id="create-expiry-date" type="date" class="form-control" formControlName="expiryDate" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="create-status">Status</label>
-            <select id="create-status" class="form-control" formControlName="status">
-              @for (status of policyStatuses; track status) {
-                <option [value]="status">{{ status }}</option>
-              }
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="create-max-age">Age limit (employee)</label>
-            <input id="create-max-age" type="number" class="form-control" formControlName="maxPrincipalAge" min="0" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="create-member-share">Member share %</label>
-            <input id="create-member-share" type="number" class="form-control" formControlName="memberSharePercent" min="0" step="0.01" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="create-credit-cutoff">Credit cutoff %</label>
-            <input id="create-credit-cutoff" type="number" class="form-control" formControlName="creditCutoffPercent" min="0" step="0.01" />
-          </div>
-          <div class="form-group span-2">
-            <label class="form-label" for="create-network-type">Network Type</label>
-            <select id="create-network-type" class="form-control" formControlName="networkType">
-              @for (type of policyNetworkTypes; track type) {
-                <option [value]="type">{{ formatEnumLabel(type) }}</option>
-              }
-            </select>
-          </div>
-          <div class="form-group span-2 cover-block">
-            <label class="form-label">Cover</label>
-            <p class="cover-hint">Basic is required. Tick add-ons sold on this employer contract. Add-on caps cannot exceed Basic.</p>
-            @for (benefit of coreBenefits(); track benefit.id) {
-              <div class="cover-row">
-                <span class="cover-name">{{ benefit.name }}</span>
-                <input
-                  type="number"
-                  class="form-control cover-limit"
-                  [value]="moduleLimits[benefit.id] ?? ''"
-                  min="0"
-                  step="0.01"
-                  (input)="setModuleLimit(benefit.id, $any($event.target).value)"
-                  placeholder="Annual cap (ETB)"
-                />
-              </div>
-            }
-            @for (benefit of addOnBenefits(); track benefit.id) {
-              <div class="cover-row">
-                <label class="cover-check">
-                  <input
-                    type="checkbox"
-                    [checked]="isAddOnSelected(benefit.id)"
-                    (change)="toggleAddOn(benefit.id, $any($event.target).checked)"
-                  />
-                  {{ benefit.name }}
-                </label>
-                @if (isAddOnSelected(benefit.id)) {
-                  <input
-                    type="number"
-                    class="form-control cover-limit"
-                    [value]="moduleLimits[benefit.id] ?? ''"
-                    min="0"
-                    step="0.01"
-                    (input)="setModuleLimit(benefit.id, $any($event.target).value)"
-                    placeholder="Annual cap (ETB)"
-                  />
-                }
-              </div>
-            }
-          </div>
-        </div>
-        <div class="create-actions">
-          <button type="button" class="btn-secondary btn-sm" (click)="toggleCreateForm()">Cancel</button>
-          <button type="submit" class="btn-primary btn-sm" [disabled]="creatingPolicy || createForm.invalid">
-            {{ creatingPolicy ? 'Creating...' : 'Create Policy' }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
 }
 
 <div class="card filter-card">
@@ -174,11 +56,6 @@
       <label class="form-label" for="effective-to">Effective to</label>
       <input id="effective-to" type="date" class="form-control" [(ngModel)]="effectiveTo" (change)="onFiltersChanged()" />
     </div>
-    @if (!embedded) {
-      <div class="form-group actions">
-        <button type="button" class="btn-secondary btn-sm" (click)="reload()">Refresh</button>
-      </div>
-    }
   </div>
 </div>
 

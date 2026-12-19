@@ -72,6 +72,7 @@ export class ShellComponent {
         { label: 'Benefits', route: '/portal/admin/benefits', icon: 'pill' },
         { label: 'Medical Services', route: '/portal/admin/medical-services', icon: 'stethoscope' },
         { label: 'Diagnoses', route: '/portal/admin/diagnoses', icon: 'clipboard' },
+        { label: 'Care types', route: '/portal/admin/care-settings', icon: 'hospital' },
         { label: 'Insurers', route: '/portal/admin/insurers', icon: 'shield' },
         { label: 'Policies', route: '/portal/admin/policies', icon: 'file' },
         { label: 'Employers', route: '/portal/admin/employers', icon: 'building' },

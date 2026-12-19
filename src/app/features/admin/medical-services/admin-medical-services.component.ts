@@ -47,7 +47,27 @@ export class AdminMedicalServicesComponent implements OnInit {
   readonly fields: CrudField[] = [
     { key: 'serviceCode', label: 'Service Code', required: true, placeholder: 'e.g. CONSULT-GP', readonlyOnEdit: true },
     { key: 'serviceName', label: 'Service Name', required: true, placeholder: 'General Consultation' },
-    { key: 'category', label: 'Category', placeholder: 'Outpatient' },
+    {
+      key: 'category',
+      label: 'Category',
+      type: 'select',
+      required: true,
+      options: [
+        { value: 'CONSULTATION', label: 'Consultation' },
+        { value: 'LAB', label: 'Lab' },
+        { value: 'IMAGING', label: 'Imaging' },
+        { value: 'SURGERY', label: 'Surgery' },
+        { value: 'PHARMACY', label: 'Pharmacy' },
+        { value: 'INPATIENT', label: 'Inpatient' },
+        { value: 'OUTPATIENT', label: 'Outpatient' },
+        { value: 'PHYSIO', label: 'Physio' },
+        { value: 'EMERGENCY', label: 'Emergency' },
+        { value: 'OPTICAL', label: 'Optical' },
+        { value: 'DENTURE', label: 'Denture' },
+        { value: 'MATERNITY', label: 'Maternity' },
+        { value: 'CHECKUP', label: 'Checkup' },
+      ],
+    },
   ];
 
   ngOnInit(): void { this.load(); }

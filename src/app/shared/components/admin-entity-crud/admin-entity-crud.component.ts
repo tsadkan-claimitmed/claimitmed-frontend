@@ -65,8 +65,12 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
 
   @Input() set savedSuccessfully(value: number) {
     if (value > this.lastSavedToken) {
-      this.mode = this.selectedItem ? 'view' : 'empty';
       this.lastSavedToken = value;
+      if (this.selectedItem) {
+        this.mode = 'view';
+      } else {
+        this.closePanel();
+      }
     }
   }
 
@@ -217,6 +221,8 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
     this.mode = 'create';
     this.buildForm({});
     this.errorMessage = '';
+    this.lockSearch();
+    this.lockPageScroll(true);
     this.itemSelected.emit(null);
   }
 
@@ -224,6 +230,8 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
     this.selectedItem = item as Record<string, unknown>;
     this.mode = 'view';
     this.errorMessage = '';
+    this.lockSearch();
+    this.lockPageScroll(true);
     this.itemSelected.emit(item);
   }
 
@@ -234,15 +242,21 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
     this.mode = 'edit';
     this.buildForm(record);
     this.errorMessage = '';
+    this.lockSearch();
+    this.lockPageScroll(true);
+  }
+
+  closePanel(): void {
+    this.mode = 'empty';
+    this.selectedItem = null;
+    this.errorMessage = '';
+    this.unlockSearch();
+    this.lockPageScroll(false);
+    this.itemSelected.emit(null);
   }
 
   cancelPanel(): void {
-    if (this.selectedItem) {
-      this.mode = 'view';
-    } else {
-      this.mode = 'empty';
-    }
-    this.errorMessage = '';
+    this.closePanel();
   }
 
   submit(): void {
@@ -439,6 +453,11 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
     this.clearSearchLockTimers();
     this.conditionalFieldSubscription?.unsubscribe();
     this.searchHandler.destroy();
+    this.lockPageScroll(false);
+  }
+
+  private lockPageScroll(locked: boolean): void {
+    document.body.style.overflow = locked ? 'hidden' : '';
   }
 
   private scheduleSearchReset(): void {

@@ -1563,7 +1563,7 @@ export class ProviderTreatmentDetailComponent implements OnInit {
 
     this.feeLoading = true;
     this.selectedServiceRequiresPreauth = false;
-    this.api.getServiceFee(memberId, medicalServiceId).subscribe({
+    this.api.getServiceFee(memberId, medicalServiceId, this.treatment?.careSettingTypeId).subscribe({
       next: (fee) => {
         if (fee.agreedRate != null) {
           this.itemForm.patchValue({ unitPrice: Number(fee.agreedRate) });

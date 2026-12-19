@@ -53,6 +53,15 @@
           <label class="form-label" for="nationalId">National ID</label>
           <input id="nationalId" class="form-control" formControlName="nationalId" placeholder="Enter member national ID" />
         </div>
+        <div class="form-group">
+          <label class="form-label" for="careSettingTypeId">Treatment type</label>
+          <select id="careSettingTypeId" class="form-control" formControlName="careSettingTypeId">
+            <option value="">Select type</option>
+            @for (type of careSettingTypes; track type.id) {
+              <option [value]="type.id">{{ type.name }}</option>
+            }
+          </select>
+        </div>
         <button type="submit" class="btn-primary" [disabled]="eligibilityForm.invalid">Check Eligibility</button>
       </form>
 
@@ -84,6 +93,15 @@
             </p>
           </div>
         </div>
+        @if (eligibility.eligible && eligibility.memberPayCopy) {
+          <div [class]="payBannerClass()" role="status">
+            <strong>{{ payBannerTitle() }}</strong>
+            <p>{{ eligibility.memberPayCopy }}</p>
+            @if (eligibility.memberSharePercent) {
+              <p class="pay-meta">Base pay {{ eligibility.memberSharePercent }}% · Credit cutoff {{ eligibility.creditCutoffPercent || '—' }}% · Used {{ eligibility.utilizationPercent == null ? '—' : (eligibility.utilizationPercent | number:'1.0-1') + '%' }}</p>
+            }
+          </div>
+        }
         <div class="actions">
           <button type="button" class="btn-primary" [disabled]="!canContinueVisit()" (click)="continueToCoverage()">
             Continue to Coverage
@@ -117,6 +135,13 @@
           }
         </div>
       </div>
+
+      @if (eligibility.eligible && eligibility.memberPayCopy) {
+        <div [class]="payBannerClass()" role="status">
+          <strong>{{ payBannerTitle() }}</strong>
+          <p>{{ eligibility.memberPayCopy }}</p>
+        </div>
+      }
 
       @if (!eligibility.eligible && eligibility.ineligibilityReasons.length) {
         <div class="alert alert-error ineligibility-list" role="alert">

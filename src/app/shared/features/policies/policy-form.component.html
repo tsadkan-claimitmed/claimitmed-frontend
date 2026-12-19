@@ -1,0 +1,267 @@
+<div class="page-header">
+  <a [routerLink]="backPath" class="back-link">← Back</a>
+  <h1>{{ pageTitle }}</h1>
+  <p class="subtitle">
+    {{ mode === 'edit' ? 'Update policy details, care types, and cover modules.' : 'Set insurer, employer, cover, and inpatient/outpatient percents.' }}
+  </p>
+</div>
+
+@if (errorMessage && !confirmSave) {
+  <div class="alert alert-error">{{ errorMessage }}</div>
+}
+
+@if (loading) {
+  <app-loading-spinner message="Loading..." />
+} @else {
+  <form [formGroup]="form" (ngSubmit)="submit()" class="card create-card" novalidate>
+    <div class="card-body">
+      <div class="create-grid">
+        @if (needsInsurerSelect()) {
+          <div class="form-group">
+            <label class="form-label" for="policy-insurer">Insurer</label>
+            <app-insurer-search-select
+              inputId="policy-insurer"
+              formControlName="insuranceCompanyId"
+              placeholder="Search insurer by name or code..."
+            />
+            @if (invalid('insuranceCompanyId')) {
+              <div class="form-error">Insurer is required.</div>
+            }
+          </div>
+        }
+        <div class="form-group" [class.span-2]="!needsInsurerSelect()">
+          <label class="form-label" for="policy-employer">Employer</label>
+          <app-employer-search-select
+            inputId="policy-employer"
+            formControlName="employerId"
+            placeholder="Search employer by name or code..."
+          />
+          @if (invalid('employerId')) {
+            <div class="form-error">Employer is required.</div>
+          }
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="policy-number">Policy Number</label>
+          <input id="policy-number" class="form-control" formControlName="policyNumber" [class.is-invalid]="invalid('policyNumber')" />
+          @if (invalid('policyNumber')) {
+            <div class="form-error">Policy number is required.</div>
+          }
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="policy-name">Policy Name</label>
+          <input id="policy-name" class="form-control" formControlName="policyName" [class.is-invalid]="invalid('policyName')" />
+          @if (invalid('policyName')) {
+            <div class="form-error">Policy name is required.</div>
+          }
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="policy-effective">Effective Date</label>
+          <input
+            id="policy-effective"
+            type="date"
+            class="form-control"
+            formControlName="effectiveDate"
+            [class.is-invalid]="invalid('effectiveDate') || !!periodError()"
+          />
+          @if (invalid('effectiveDate')) {
+            <div class="form-error">Effective date is required.</div>
+          }
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="policy-expiry">Expiry Date</label>
+          <input
+            id="policy-expiry"
+            type="date"
+            class="form-control"
+            formControlName="expiryDate"
+            [class.is-invalid]="invalid('expiryDate') || !!periodError()"
+          />
+          @if (invalid('expiryDate')) {
+            <div class="form-error">Expiry date is required.</div>
+          } @else if (periodError()) {
+            <div class="form-error">{{ periodError() }}</div>
+          }
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="policy-status">Status</label>
+          <select id="policy-status" class="form-control" formControlName="status">
+            @for (status of policyStatuses; track status) {
+              <option [value]="status">{{ status }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="policy-max-age">Age limit (employee)</label>
+          <input
+            id="policy-max-age"
+            type="number"
+            class="form-control"
+            formControlName="maxPrincipalAge"
+            min="0"
+            [class.is-invalid]="invalid('maxPrincipalAge')"
+          />
+          @if (invalid('maxPrincipalAge')) {
+            <div class="form-error">Age limit is required.</div>
+          }
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="policy-network">Network Type</label>
+          <select id="policy-network" class="form-control" formControlName="networkType">
+            @for (type of policyNetworkTypes; track type) {
+              <option [value]="type">{{ formatEnum(type) }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="policy-limit-model">Limit model</label>
+          <select id="policy-limit-model" class="form-control" formControlName="coverageLimitModel">
+            @for (model of coverageLimitModels; track model) {
+              <option [ngValue]="model">{{ formatEnum(model) }}</option>
+            }
+          </select>
+        </div>
+        @if (isWallet()) {
+          <div class="form-group">
+            <label class="form-label" for="policy-wallet">Policy wallet limit (ETB)</label>
+            <input
+              id="policy-wallet"
+              type="number"
+              class="form-control"
+              formControlName="annualLimit"
+              min="0"
+              step="0.01"
+              [class.is-invalid]="invalid('annualLimit')"
+            />
+            @if (invalid('annualLimit')) {
+              <div class="form-error">Wallet limit is required.</div>
+            }
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="policy-scope">Coverage scope</label>
+            <select id="policy-scope" class="form-control" formControlName="coverageScope">
+              @for (scope of coverageScopes; track scope) {
+                <option [ngValue]="scope">{{ formatEnum(scope) }}</option>
+              }
+            </select>
+          </div>
+        }
+
+        <div class="form-group span-2 cover-block">
+          <label class="form-label">Inpatient / Outpatient</label>
+          <p class="cover-hint">Base pay % is the member share. Credit cutoff % stops cashless when that pool is used that far. Both are required; credit cutoff cannot be zero. Check preauth if this care type must be approved before claims (for example inpatient).</p>
+          @for (type of careSettingTypes; track type.id) {
+            <div class="cover-row" [formGroup]="percentForm(type.id)">
+              <span class="cover-name">{{ type.name }}</span>
+              <label class="percent-field">
+                Base pay %
+                <input
+                  type="number"
+                  class="form-control cover-limit"
+                  formControlName="memberSharePercent"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  [class.is-invalid]="percentInvalid(type.id, 'memberSharePercent')"
+                />
+                @if (percentInvalid(type.id, 'memberSharePercent')) {
+                  <span class="form-error">Required (0–100).</span>
+                }
+              </label>
+              <label class="percent-field">
+                Credit cutoff %
+                <input
+                  type="number"
+                  class="form-control cover-limit"
+                  formControlName="creditCutoffPercent"
+                  min="0.01"
+                  max="100"
+                  step="0.01"
+                  [class.is-invalid]="percentInvalid(type.id, 'creditCutoffPercent')"
+                />
+                @if (percentInvalid(type.id, 'creditCutoffPercent')) {
+                  <span class="form-error">Required and must be greater than zero.</span>
+                }
+              </label>
+              <label class="toggle-label compact cover-preauth">
+                <input type="checkbox" formControlName="requiresPreauthorization" />
+                Require preauth
+              </label>
+            </div>
+          }
+        </div>
+
+        @if (!isWallet()) {
+          <div class="form-group span-2 cover-block" [class.cover-block-invalid]="!!coverError">
+            <label class="form-label">Cover</label>
+            <p class="cover-hint">Tick every benefit sold on this contract. At least one is required. A selected benefit needs an annual cap greater than zero.</p>
+            @if (coverError) {
+              <div class="form-error cover-block-error">{{ coverError }}</div>
+            }
+            @for (benefit of benefits; track benefit.id) {
+              <div class="cover-row">
+                <label class="cover-check">
+                  <input
+                    type="checkbox"
+                    [checked]="isBenefitSelected(benefit.id)"
+                    (change)="toggleBenefit(benefit.id, $any($event.target).checked)"
+                  />
+                  <span>
+                    {{ benefit.name }}
+                    <span class="cover-kind">{{ benefit.moduleKind === 'CORE' ? 'Core' : 'Add-on' }}</span>
+                  </span>
+                </label>
+                @if (isBenefitSelected(benefit.id)) {
+                  <div class="cover-limit-wrap">
+                    <input
+                      type="number"
+                      class="form-control cover-limit"
+                      [value]="moduleLimits[benefit.id] ?? ''"
+                      min="0.01"
+                      step="0.01"
+                      (input)="setModuleLimit(benefit.id, $any($event.target).value)"
+                      placeholder="Annual cap (ETB)"
+                      [class.is-invalid]="!!moduleLimitErrors[benefit.id]"
+                    />
+                    @if (moduleLimitErrors[benefit.id]) {
+                      <div class="form-error">{{ moduleLimitErrors[benefit.id] }}</div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+      <div class="create-actions">
+        <a [routerLink]="backPath" class="btn-secondary btn-sm">Cancel</a>
+        <button type="submit" class="btn-primary btn-sm" [disabled]="saving">
+          {{ saving ? 'Saving...' : mode === 'edit' ? 'Save policy' : 'Create policy' }}
+        </button>
+      </div>
+    </div>
+  </form>
+}
+
+@if (confirmSave) {
+  <div class="confirm-backdrop" (click)="cancelConfirm()" aria-hidden="true"></div>
+  <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-policy-update-title">
+    <div class="confirm-dialog-header">
+      <h3 id="confirm-policy-update-title">Confirm policy update?</h3>
+    </div>
+    <div class="confirm-dialog-body">
+      <p>You are about to save changes to <strong>{{ policy?.policyNumber }}</strong>.</p>
+      <p class="confirm-warning">
+        Updating this policy can affect ongoing claims, check-ins, and preauthorizations that already use it. Be sure these changes are correct before you continue.
+      </p>
+      @if (errorMessage) {
+        <div class="alert alert-error">{{ errorMessage }}</div>
+      }
+    </div>
+    <div class="confirm-dialog-actions">
+      <button type="button" class="btn-secondary" (click)="cancelConfirm()" [disabled]="saving">Cancel</button>
+      <button type="button" class="btn-primary" (click)="confirmUpdate()" [disabled]="saving">
+        {{ saving ? 'Saving...' : 'Confirm update' }}
+      </button>
+    </div>
+  </div>
+}

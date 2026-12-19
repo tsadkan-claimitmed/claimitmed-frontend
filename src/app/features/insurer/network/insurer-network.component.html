@@ -9,10 +9,6 @@
   <div class="alert alert-error">{{ errorMessage }}</div>
 }
 
-<div class="toolbar">
-  <button type="button" class="btn-secondary btn-sm" (click)="reload()">Refresh</button>
-</div>
-
 @if (loading) {
   <app-loading-spinner message="Loading network providers..." />
 } @else if (networkLinks.length === 0) {

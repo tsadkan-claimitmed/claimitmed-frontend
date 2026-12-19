@@ -1,0 +1,185 @@
+@use 'styles/variables' as *;
+
+.page-header {
+  margin-bottom: $spacing-lg;
+}
+
+.create-card {
+  margin-bottom: $spacing-lg;
+}
+
+.create-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-md;
+}
+
+.span-2 {
+  grid-column: span 2;
+}
+
+.cover-block {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem;
+  background: var(--color-surface-muted);
+}
+
+.cover-hint {
+  margin: 0 0 0.85rem;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.toggle-label.compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cover-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+  padding: 0.45rem 0.55rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.cover-name,
+.cover-check {
+  min-width: 12rem;
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.cover-limit {
+  max-width: 12rem;
+}
+
+.cover-limit-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.cover-kind {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cover-block-invalid {
+  border-color: var(--color-danger);
+}
+
+.cover-block-error {
+  margin-bottom: 0.65rem;
+}
+
+.cover-check {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.percent-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.create-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-sm;
+  margin-top: $spacing-md;
+}
+
+.alert-error {
+  margin-bottom: $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 1000;
+}
+
+.confirm-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1001;
+  width: min(92vw, 460px);
+  background: $color-white;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-md, 0 20px 40px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+}
+
+.confirm-dialog-header {
+  padding: $spacing-lg $spacing-lg $spacing-sm;
+  border-bottom: 1px solid $color-gray-200;
+
+  h3 {
+    margin: 0;
+    font-size: $font-size-lg;
+    color: $color-gray-900;
+  }
+}
+
+.confirm-dialog-body {
+  padding: $spacing-lg;
+
+  p {
+    margin: 0 0 $spacing-sm;
+    font-size: $font-size-sm;
+    color: $color-gray-700;
+    line-height: 1.5;
+  }
+}
+
+.confirm-warning {
+  color: #b45309 !important;
+  font-weight: 500;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-sm;
+  padding: $spacing-md $spacing-lg $spacing-lg;
+  background: $color-gray-50;
+}
+
+@media (max-width: 640px) {
+  .create-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .span-2 {
+    grid-column: span 1;
+  }
+}

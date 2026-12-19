@@ -48,6 +48,30 @@
           </ul>
         </div>
       }
+      @if (eligibility.eligible && eligibility.cashlessAllowed === false) {
+        <div class="alert alert-warning" role="status">
+          <strong>Credit stopped — collect cash, member will reimburse.</strong>
+          @if (eligibility.cashlessRefusalReason) {
+            <p>{{ eligibility.cashlessRefusalReason }}</p>
+          }
+        </div>
+      }
+      @if (eligibility.eligible && eligibility.cashlessAllowed === false) {
+        <div class="alert alert-warning" role="status">
+          <strong>Credit stopped — collect cash, member will reimburse.</strong>
+          @if (eligibility.cashlessRefusalReason) {
+            <p>{{ eligibility.cashlessRefusalReason }}</p>
+          }
+        </div>
+      }
+      @if (eligibility.eligible && eligibility.cashlessAllowed === false) {
+        <div class="alert alert-warning" role="status">
+          <strong>Credit stopped — collect cash, member will reimburse.</strong>
+          @if (eligibility.cashlessRefusalReason) {
+            <p>{{ eligibility.cashlessRefusalReason }}</p>
+          }
+        </div>
+      }
       <div class="info-grid">
         <div><strong>Member #:</strong> {{ eligibility.memberNumber }}</div>
         <div><strong>Status:</strong> {{ eligibility.status }}</div>

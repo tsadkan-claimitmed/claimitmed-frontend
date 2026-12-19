@@ -5,7 +5,6 @@
       <p class="subtitle">{{ subtitle }}</p>
     </div>
     <div class="header-actions">
-      <button type="button" class="crud-btn crud-btn-secondary" (click)="refresh.emit()">Refresh</button>
       <button type="button" class="crud-btn crud-btn-primary" (click)="openCreate()">
         + {{ createButtonLabel }}
       </button>
@@ -124,20 +123,32 @@
                   </td>
                 }
                 <td class="actions-col" (click)="$event.stopPropagation()">
-                  <button type="button" class="crud-btn-link" (click)="viewItem(item)">View</button>
-                  @if (canUpdate) {
-                    <button type="button" class="crud-btn-link" (click)="openEdit(item)">Edit</button>
-                  }
-                  @if (enableStatusToggle) {
-                    <button
-                      type="button"
-                      class="crud-btn-link"
-                      [class.crud-btn-link-danger]="isItemActive(item)"
-                      (click)="onToggleStatus(item, $event)"
-                    >
-                      {{ isItemActive(item) ? 'Deactivate' : 'Activate' }}
+                  <div class="row-actions">
+                    <button type="button" class="icon-btn icon-btn-view" title="View" aria-label="View" (click)="viewItem(item)">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                        <path d="M2.5 10s2.9-5.2 7.5-5.2S17.5 10 17.5 10s-2.9 5.2-7.5 5.2S2.5 10 2.5 10Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                        <circle cx="10" cy="10" r="2.15" stroke="currentColor" stroke-width="1.6"/>
+                      </svg>
                     </button>
-                  }
+                    @if (canUpdate) {
+                      <button type="button" class="icon-btn icon-btn-edit" title="Edit" aria-label="Edit" (click)="openEdit(item)">
+                        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                          <path d="M12.4 4.6l2.9 2.9M4 16l3.1-.7L15.2 7.2a2.05 2.05 0 0 0-2.9-2.9L4.2 12.4 4 16Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                        </svg>
+                      </button>
+                    }
+                    @if (enableStatusToggle) {
+                      <button
+                        type="button"
+                        class="status-btn"
+                        [class.status-btn-danger]="isItemActive(item)"
+                        [class.status-btn-success]="!isItemActive(item)"
+                        (click)="onToggleStatus(item, $event)"
+                      >
+                        {{ isItemActive(item) ? 'Deactivate' : 'Activate' }}
+                      </button>
+                    }
+                  </div>
                 </td>
               </tr>
             }
@@ -170,27 +181,36 @@
     }
   </section>
 
-  <aside class="crud-panel card" [class.panel-create-mode]="mode === 'create' || mode === 'edit'">
+</div>
+
+@if (mode !== 'empty') {
+  <div class="crud-modal-backdrop" (click)="closePanel()" aria-hidden="true"></div>
+  <aside
+    class="crud-panel crud-modal"
+    [class.panel-create-mode]="mode === 'create' || mode === 'edit'"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-labelledby]="'crud-panel-title'"
+  >
     <div class="panel-header">
-      <h3>{{ panelTitle }}</h3>
+      <h3 id="crud-panel-title">{{ panelTitle }}</h3>
       <div class="panel-header-actions">
         @if (mode === 'view' && canUpdate) {
-          <button type="button" class="crud-btn crud-btn-secondary crud-btn-sm" (click)="openEdit()">Edit</button>
+          <button type="button" class="icon-btn icon-btn-edit" title="Edit" aria-label="Edit" (click)="openEdit()">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+              <path d="M12.4 4.6l2.9 2.9M4 16l3.1-.7L15.2 7.2a2.05 2.05 0 0 0-2.9-2.9L4.2 12.4 4 16Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+          </button>
         }
+        <button type="button" class="icon-btn icon-btn-close" title="Close" aria-label="Close" (click)="closePanel()">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
       </div>
     </div>
 
     <div class="panel-body">
-      @if (mode === 'empty') {
-        <div class="panel-empty">
-          <div class="panel-empty-icon">📋</div>
-          <p>Select a row to view details.</p>
-          <button type="button" class="crud-btn crud-btn-primary" (click)="openCreate()">
-            + {{ createButtonLabel }}
-          </button>
-        </div>
-      }
-
       @if (mode === 'view' && selectedItem) {
         <ng-content select="[detail-extra]" />
         <dl class="detail-list">
@@ -215,9 +235,9 @@
           <div class="form-actions">
             <button
               type="button"
-              class="crud-btn crud-btn-sm"
-              [class.crud-btn-danger]="selectedItem['status'] === activeStatusValue"
-              [class.crud-btn-success]="selectedItem['status'] !== activeStatusValue"
+              class="status-btn"
+              [class.status-btn-danger]="selectedItem['status'] === activeStatusValue"
+              [class.status-btn-success]="selectedItem['status'] !== activeStatusValue"
               (click)="requestStatusToggle(selectedItem)"
             >
               {{ selectedItem['status'] === activeStatusValue ? 'Deactivate' : 'Activate' }}
@@ -298,7 +318,7 @@
           </div>
           <ng-content select="[form-extra]" />
           <div class="form-actions">
-            <button type="button" class="crud-btn crud-btn-secondary" (click)="cancelPanel()" [disabled]="saving">Cancel</button>
+            <button type="button" class="crud-btn crud-btn-secondary" (click)="closePanel()" [disabled]="saving">Cancel</button>
             <button type="submit" class="crud-btn crud-btn-primary" [disabled]="saving">
               @if (saving) {
                 Saving...
@@ -313,7 +333,7 @@
       }
     </div>
   </aside>
-</div>
+}
 
 @if (confirmSave) {
   <div class="confirm-backdrop" (click)="cancelSaveConfirm()" aria-hidden="true"></div>
