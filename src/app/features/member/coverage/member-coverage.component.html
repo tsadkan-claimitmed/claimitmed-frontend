@@ -1,6 +1,6 @@
 <div class="page-header">
   <h1>My Coverage & Policy</h1>
-  <p class="subtitle">Your plan details, benefit balances, and covered services</p>
+  <p class="subtitle">Your plan details, benefits, and covered services</p>
 </div>
 
 @if (loading) {
@@ -42,8 +42,8 @@
     </div>
     <div class="policy-hero-stats">
       <div class="hero-stat">
-        <span class="hero-stat-label">Remaining coverage</span>
-        <strong class="hero-stat-value">{{ toNumber(overview.totalRemainingCoverage) | currency:'ETB':'symbol-narrow':'1.0-0' }}</strong>
+        <span class="hero-stat-label">Benefits</span>
+        <strong class="hero-stat-value">{{ overview.coverage.length }}</strong>
       </div>
       <div class="hero-stat">
         <span class="hero-stat-label">Limit model</span>
@@ -104,9 +104,9 @@
             </section>
 
             <section class="card detail-card wallet-section">
-              <h3>{{ overview.policy.coverageLimitModel === 'POLICY_WALLET' ? 'Policy wallet' : 'Coverage balances' }}</h3>
+              <h3>{{ overview.policy.coverageLimitModel === 'POLICY_WALLET' ? 'Policy wallet' : 'Your benefits' }}</h3>
               @if (overview.coverage.length === 0) {
-                <p class="muted">No balance data available yet.</p>
+                <p class="muted">No benefits listed on this plan yet.</p>
               } @else {
                 <div class="wallet-list">
                   @for (pool of overview.coverage; track pool.poolId) {
@@ -115,13 +115,11 @@
                         <strong>{{ pool.benefitName }}</strong>
                         <span class="scope-label">{{ pool.coverageScope }}</span>
                       </div>
-                      <div class="progress-bar">
-                        <div class="progress-fill" [style.width.%]="usagePercent(pool)"></div>
-                      </div>
-                      <div class="amounts">
-                        <span>Used: {{ toNumber(pool.consumedAmount) | currency:'ETB':'symbol-narrow':'1.0-0' }}</span>
-                        <span class="remaining">Remaining: {{ toNumber(pool.remainingAmount) | currency:'ETB':'symbol-narrow':'1.0-0' }}</span>
-                      </div>
+                      @if (pool.annualLimit) {
+                        <p class="amounts">
+                          Plan limit: {{ toNumber(pool.annualLimit) | currency:'ETB':'symbol-narrow':'1.0-0' }}
+                        </p>
+                      }
                       <p class="period">
                         {{ pool.benefitPeriodStart | date:'mediumDate' }} – {{ pool.benefitPeriodEnd | date:'mediumDate' }}
                       </p>

@@ -13,7 +13,7 @@
     </div>
   }
   <div class="stats-grid">
-    <app-stat-card label="Total Remaining Coverage" [value]="totalRemaining" icon="🛡️" accent="primary" [isCurrency]="true" />
+    <app-stat-card label="Benefits" [value]="coverage.length" icon="🛡️" accent="primary" />
     @if (profile) {
       <app-stat-card label="Member Number" [value]="profile.memberNumber" icon="🪪" accent="info" />
       <app-stat-card label="Policy" [value]="policyLabel()" icon="📄" accent="info" />

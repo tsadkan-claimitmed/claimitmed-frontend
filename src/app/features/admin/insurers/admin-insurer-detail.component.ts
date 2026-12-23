@@ -9,11 +9,22 @@ import { ConfigService } from '../../../core/services/config.service';
 import { Insurer, InsurerBankAccount, InsurerNetworkLink, Provider, ProviderServiceFeeRow } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { AdminAgreedPricesComponent } from './admin-agreed-prices.component';
 
 @Component({
   selector: 'app-admin-insurer-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, LoadingSpinnerComponent, EmptyStateComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ReactiveFormsModule,
+    RouterModule,
+    LoadingSpinnerComponent,
+    EmptyStateComponent,
+    IconComponent,
+    AdminAgreedPricesComponent,
+  ],
   templateUrl: './admin-insurer-detail.component.html',
   styleUrl: './admin-insurer-detail.component.scss',
 })
@@ -40,6 +51,11 @@ export class AdminInsurerDetailComponent implements OnInit, OnDestroy {
   providerSearch = '';
   selectedProviderIds = new Set<string>();
   submitted = false;
+  workspace: 'network' | 'prices' | null = null;
+  networkListQuery = '';
+  networkTypeFilter = '';
+  networkPage = 1;
+  readonly networkPageSize = 10;
 
   readonly form = this.fb.group({
     companyCode: [{ value: '', disabled: true }],
@@ -71,6 +87,32 @@ export class AdminInsurerDetailComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     return;
+  }
+
+  get filteredNetworkLinks(): InsurerNetworkLink[] {
+    const query = this.networkListQuery.trim().toLowerCase();
+    return this.networkLinks.filter((link) => {
+      if (this.networkTypeFilter && link.providerType !== this.networkTypeFilter) return false;
+      if (!query) return true;
+      return [link.providerName, link.providerCode, link.providerType]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(query);
+    });
+  }
+
+  get networkTotalPages(): number {
+    return Math.max(1, Math.ceil(this.filteredNetworkLinks.length / this.networkPageSize));
+  }
+
+  get pagedNetworkLinks(): InsurerNetworkLink[] {
+    const start = (this.networkPage - 1) * this.networkPageSize;
+    return this.filteredNetworkLinks.slice(start, start + this.networkPageSize);
+  }
+
+  get networkTypeOptions(): string[] {
+    return [...new Set(this.networkLinks.map((link) => link.providerType).filter(Boolean) as string[])].sort();
   }
 
   get availableProviders(): Provider[] {
@@ -175,6 +217,44 @@ export class AdminInsurerDetailComponent implements OnInit, OnDestroy {
     return `•••• ${digits.slice(-4)}`;
   }
 
+  openNetworkWorkspace(): void {
+    this.workspace = 'network';
+    this.networkListQuery = '';
+    this.networkTypeFilter = '';
+    this.networkPage = 1;
+    this.showAddProviders = false;
+    this.ensureProvidersLoaded();
+  }
+
+  openPricesWorkspace(): void {
+    this.workspace = 'prices';
+  }
+
+  closeWorkspace(): void {
+    this.workspace = null;
+    this.showAddProviders = false;
+    if (this.insurer) {
+      this.loadNetwork(this.insurer.id);
+      this.loadExtras(this.insurer.id);
+    }
+  }
+
+  resetNetworkPage(): void {
+    this.networkPage = 1;
+  }
+
+  goToNetworkPage(page: number): void {
+    if (page < 1 || page > this.networkTotalPages) return;
+    this.networkPage = page;
+  }
+
+  providerTypeIcon(type: string | null | undefined): string {
+    const code = (type ?? '').toUpperCase();
+    if (code.includes('PHARM')) return 'pill';
+    if (code.includes('LAB')) return 'activity';
+    return 'hospital';
+  }
+
   toggleAddProviders(): void {
     this.showAddProviders = !this.showAddProviders;
     this.providerSearch = '';
@@ -240,10 +320,7 @@ export class AdminInsurerDetailComponent implements OnInit, OnDestroy {
   }
 
   addAgreedPrice(): void {
-    if (!this.insurer) return;
-    void this.router.navigate(['/portal/admin/insurers', this.insurer.id, 'agreed-prices'], {
-      queryParams: { add: '1' },
-    });
+    this.openPricesWorkspace();
   }
 
   private load(insurerId: string): void {
@@ -292,7 +369,12 @@ export class AdminInsurerDetailComponent implements OnInit, OnDestroy {
 
   private loadNetwork(insuranceCompanyId: string): void {
     this.api.getInsurerNetwork(insuranceCompanyId).subscribe({
-      next: (links) => { this.networkLinks = links; },
+      next: (links) => {
+        this.networkLinks = links;
+        if (this.networkPage > this.networkTotalPages) {
+          this.networkPage = this.networkTotalPages;
+        }
+      },
       error: (err) => { this.errorMessage = err.userMessage ?? 'Failed to load in-network providers.'; },
     });
   }

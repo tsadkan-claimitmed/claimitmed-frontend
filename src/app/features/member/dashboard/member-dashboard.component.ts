@@ -5,7 +5,7 @@ import { MemberApiService } from '../../../core/services/member-api.service';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
-import { MemberProfile, CoveragePool, MemberTreatmentListItem } from '../../../core/models';
+import { MemberProfile, MemberVisibleBenefit, MemberTreatmentListItem } from '../../../core/models';
 
 @Component({
   selector: 'app-member-dashboard',
@@ -26,7 +26,7 @@ export class MemberDashboardComponent implements OnInit {
   private readonly api = inject(MemberApiService);
 
   profile: MemberProfile | null = null;
-  coverage: CoveragePool[] = [];
+  coverage: MemberVisibleBenefit[] = [];
   recentTreatments: MemberTreatmentListItem[] = [];
   loading = true;
 
@@ -50,10 +50,6 @@ export class MemberDashboardComponent implements OnInit {
         this.recentTreatments = rows.slice(0, 5);
       },
     });
-  }
-
-  get totalRemaining(): number {
-    return this.coverage.reduce((sum, p) => sum + Number(p.remainingAmount ?? 0), 0);
   }
 
   policyLabel(): string {

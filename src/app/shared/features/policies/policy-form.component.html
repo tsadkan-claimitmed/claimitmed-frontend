@@ -2,7 +2,7 @@
   <a [routerLink]="backPath" class="back-link">← Back</a>
   <h1>{{ pageTitle }}</h1>
   <p class="subtitle">
-    {{ mode === 'edit' ? 'Update policy details, care types, and cover modules.' : 'Set insurer, employer, cover, and inpatient/outpatient percents.' }}
+    {{ mode === 'edit' ? 'Update policy details, care types, and cover modules.' : 'Set insurer, employer, cover, and care-type percents and visit limits.' }}
   </p>
 </div>
 
@@ -150,8 +150,8 @@
         }
 
         <div class="form-group span-2 cover-block">
-          <label class="form-label">Inpatient / Outpatient</label>
-          <p class="cover-hint">Base pay % is the member share. Credit cutoff % stops cashless when that pool is used that far. Both are required; credit cutoff cannot be zero. Check preauth if this care type must be approved before claims (for example inpatient).</p>
+          <label class="form-label">Care types</label>
+          <p class="cover-hint">Base pay % is the member share. Credit cutoff % stops cashless when that pool is used that far. Both are required; credit cutoff cannot be zero. Visits / period is optional — leave blank for unlimited. Reception picks the care type at check-in (for example annual checkup).</p>
           @for (type of careSettingTypes; track type.id) {
             <div class="cover-row" [formGroup]="percentForm(type.id)">
               <span class="cover-name">{{ type.name }}</span>
@@ -183,6 +183,21 @@
                 />
                 @if (percentInvalid(type.id, 'creditCutoffPercent')) {
                   <span class="form-error">Required and must be greater than zero.</span>
+                }
+              </label>
+              <label class="percent-field">
+                Visits / period
+                <input
+                  type="number"
+                  class="form-control cover-limit"
+                  formControlName="maxUsesPerPeriod"
+                  min="1"
+                  step="1"
+                  placeholder="Unlimited"
+                  [class.is-invalid]="percentInvalid(type.id, 'maxUsesPerPeriod')"
+                />
+                @if (percentInvalid(type.id, 'maxUsesPerPeriod')) {
+                  <span class="form-error">Blank or 1+.</span>
                 }
               </label>
               <label class="toggle-label compact cover-preauth">

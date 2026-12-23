@@ -49,7 +49,7 @@ export class OptionSearchSelectComponent implements ControlValueAccessor, OnChan
   private onTouched: () => void = () => undefined;
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['options'] && this.pendingId) {
+    if (changes['options']) {
       this.applyValue(this.pendingId);
     }
   }
@@ -86,8 +86,6 @@ export class OptionSearchSelectComponent implements ControlValueAccessor, OnChan
 
   onSearchInput(value: string): void {
     this.searchQuery = value;
-    this.selected = null;
-    this.onChange(null);
     this.open = true;
   }
 
@@ -96,7 +94,21 @@ export class OptionSearchSelectComponent implements ControlValueAccessor, OnChan
     this.onTouched();
   }
 
+  onInputBlur(): void {
+    this.onTouched();
+    if (!this.searchQuery.trim()) {
+      if (this.selected || this.pendingId) {
+        this.clearSelection();
+      }
+      return;
+    }
+    if (this.selected) {
+      this.searchQuery = this.selected.label;
+    }
+  }
+
   selectOption(option: SearchSelectOption): void {
+    this.pendingId = option.id;
     this.selected = option;
     this.searchQuery = option.label;
     this.open = false;
@@ -105,6 +117,7 @@ export class OptionSearchSelectComponent implements ControlValueAccessor, OnChan
   }
 
   clearSelection(): void {
+    this.pendingId = null;
     this.selected = null;
     this.searchQuery = '';
     this.open = false;

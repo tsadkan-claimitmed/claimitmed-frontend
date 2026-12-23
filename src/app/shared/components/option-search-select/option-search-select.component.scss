@@ -1,7 +1,13 @@
 @use 'styles/variables' as *;
 
+:host {
+  display: block;
+  width: 100%;
+}
+
 .option-search-select {
   position: relative;
+  width: 100%;
 }
 
 .search-field {
@@ -18,6 +24,7 @@
 }
 
 .search-input {
+  width: 100%;
   padding-left: calc(#{$spacing-md} + 1rem);
   padding-right: $spacing-xl;
 }
@@ -40,7 +47,7 @@
 
 .results-list {
   position: absolute;
-  z-index: 30;
+  z-index: 1200;
   top: calc(100% + 4px);
   left: 0;
   right: 0;

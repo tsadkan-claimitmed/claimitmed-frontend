@@ -11,11 +11,63 @@
   [errorMessage]="errorMessage"
   [savedSuccessfully]="savedSuccessfully"
   [enableStatusToggle]="false"
+  [stackedToolbar]="true"
   (refresh)="load()"
   (create)="onCreate($event)"
   (update)="onUpdate($event)"
   (itemSelected)="onSelectedUserChange($event)"
 >
+  <div crud-filters class="user-filters">
+    <div class="filter-field filter-type">
+      <label class="search-label" for="user-type-filter">Type</label>
+      <app-option-search-select
+        inputId="user-type-filter"
+        placeholder="All types"
+        emptyMessage="No types match"
+        [options]="typeFilterOptions"
+        [ngModel]="filterUserType"
+        (ngModelChange)="onTypeFilterChange($event)"
+      />
+    </div>
+    <div class="filter-field filter-insurer">
+      <label class="search-label" for="user-insurer-filter">Insurer</label>
+      <app-option-search-select
+        inputId="user-insurer-filter"
+        placeholder="Search insurers"
+        emptyMessage="No insurers match"
+        [options]="insurerFilterOptions"
+        [ngModel]="filterInsuranceCompanyId"
+        (ngModelChange)="onOrgFilterChange('insurer', $event)"
+      />
+    </div>
+    <div class="filter-field filter-employer">
+      <label class="search-label" for="user-employer-filter">Employer</label>
+      <app-option-search-select
+        inputId="user-employer-filter"
+        placeholder="Search employers"
+        emptyMessage="No employers match"
+        [options]="employerFilterOptions"
+        [ngModel]="filterEmployerId"
+        (ngModelChange)="onOrgFilterChange('employer', $event)"
+      />
+    </div>
+    <div class="filter-field filter-provider">
+      <label class="search-label" for="user-provider-filter">Provider</label>
+      <app-option-search-select
+        inputId="user-provider-filter"
+        placeholder="Search providers"
+        emptyMessage="No providers match"
+        [options]="providerFilterOptions"
+        [ngModel]="filterProviderId"
+        (ngModelChange)="onOrgFilterChange('provider', $event)"
+      />
+    </div>
+    <div class="filter-actions">
+      <button type="button" class="crud-btn crud-btn-secondary crud-btn-sm" (click)="clearFilters()" [disabled]="!hasActiveFilters">
+        Clear filters
+      </button>
+    </div>
+  </div>
   @if (selectedUser) {
     <div detail-extra class="user-actions" (click)="$event.stopPropagation()">
       <h4>Account Actions</h4>

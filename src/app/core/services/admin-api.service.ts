@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ConfigService } from './config.service';
 import {
@@ -8,6 +8,8 @@ import {
   MedicalService,
   MedicalServiceCategory,
   Diagnosis,
+  CatalogType,
+  PlatformRole,
   InsurerBankAccount,
   ProviderServiceFeeRow,
   Insurer,
@@ -34,8 +36,26 @@ export class AdminApiService {
   }
 
   // Users
-  getUsers(): Observable<AppUser[]> {
-    return this.http.get<AppUser[]>(`${this.base}/users`);
+  getUsers(filters?: {
+    userType?: string;
+    insuranceCompanyId?: string;
+    employerId?: string;
+    providerId?: string;
+  }): Observable<AppUser[]> {
+    let params = new HttpParams();
+    if (filters?.userType) params = params.set('userType', filters.userType);
+    if (filters?.insuranceCompanyId) params = params.set('insuranceCompanyId', filters.insuranceCompanyId);
+    if (filters?.employerId) params = params.set('employerId', filters.employerId);
+    if (filters?.providerId) params = params.set('providerId', filters.providerId);
+    return this.http.get<AppUser[]>(`${this.base}/users`, { params });
+  }
+
+  getRoles(): Observable<PlatformRole[]> {
+    return this.http.get<PlatformRole[]>(`${this.base}/roles`);
+  }
+
+  updateRole(code: string, body: { name?: string }): Observable<PlatformRole> {
+    return this.http.patch<PlatformRole>(`${this.base}/roles/${code}`, body);
   }
 
   createUser(body: {
@@ -92,7 +112,12 @@ export class AdminApiService {
     benefitCode: string;
     name: string;
     description?: string;
+    eligibleRelationships?: string;
     eligibleSex?: string;
+    conditionsEligibility?: string;
+    limitsPayment?: string;
+    coveredServices?: string;
+    excludedServices?: string;
     careTypeIds?: string[];
   }): Observable<Benefit> {
     return this.http.post<Benefit>(`${this.base}/benefits`, body);
@@ -101,7 +126,12 @@ export class AdminApiService {
   updateBenefit(id: string, body: {
     name?: string;
     description?: string;
+    eligibleRelationships?: string;
     eligibleSex?: string;
+    conditionsEligibility?: string;
+    limitsPayment?: string;
+    coveredServices?: string;
+    excludedServices?: string;
     careTypeIds?: string[];
   }): Observable<Benefit> {
     return this.http.patch<Benefit>(`${this.base}/benefits/${id}`, body);
@@ -353,10 +383,34 @@ export class AdminApiService {
     return this.http.get<Provider>(`${this.base}/providers/${id}`);
   }
 
+  getProviderTypes(): Observable<CatalogType[]> {
+    return this.http.get<CatalogType[]>(`${this.base}/provider-types`);
+  }
+
+  createProviderType(body: {
+    code: string;
+    name: string;
+    sortOrder?: number;
+    active?: boolean;
+  }): Observable<CatalogType> {
+    return this.http.post<CatalogType>(`${this.base}/provider-types`, body);
+  }
+
+  updateProviderType(
+    id: string,
+    body: { name?: string; sortOrder?: number; active?: boolean },
+  ): Observable<CatalogType> {
+    return this.http.patch<CatalogType>(`${this.base}/provider-types/${id}`, body);
+  }
+
+  deleteProviderType(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/provider-types/${id}`);
+  }
+
   createProvider(body: {
     providerCode: string;
-    name?: string;
-    providerType?: string;
+    name: string;
+    providerType: string;
     streetAddress?: string;
     city?: string;
     state?: string;

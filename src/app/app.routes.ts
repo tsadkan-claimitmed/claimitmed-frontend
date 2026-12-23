@@ -325,6 +325,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/providers/admin-providers.component').then(m => m.AdminProvidersComponent),
       },
       {
+        path: 'admin/provider-types',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/providers/admin-provider-types.component').then(m => m.AdminProviderTypesComponent),
+      },
+      {
+        path: 'admin/roles',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/users/admin-roles.component').then(m => m.AdminRolesComponent),
+      },
+      {
         path: 'admin/users',
         canActivate: [adminGuard],
         loadComponent: () => import('./features/admin/users/admin-users.component').then(m => m.AdminUsersComponent),

@@ -1,7 +1,8 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { map, take } from 'rxjs';
+import { catchError, map, of, take } from 'rxjs';
 import { AuthService } from '../services/auth.service';
+import { AuthUser } from '../models';
 import { UserType } from '../models/enums';
 
 function ensureAuthenticated(auth: AuthService, router: Router) {
@@ -98,18 +99,33 @@ export function roleGuard(...allowedRoles: UserType[]): CanActivateFn {
   return () => {
     const auth = inject(AuthService);
     const router = inject(Router);
-    const user = auth.currentUser;
 
-    if (user?.mustChangePassword) {
-      router.navigate(['/change-password']);
+    const check = (user: AuthUser | null) => {
+      if (user?.mustChangePassword) {
+        router.navigate(['/change-password']);
+        return false;
+      }
+      if (user && allowedRoles.includes(user.userType)) {
+        return true;
+      }
+      router.navigate(['/portal']);
       return false;
-    }
+    };
 
-    if (user && allowedRoles.includes(user.userType)) {
-      return true;
+    if (auth.currentUser) {
+      return check(auth.currentUser);
     }
-
-    router.navigate(['/portal']);
+    if (auth.isAuthenticated) {
+      return auth.fetchMe().pipe(
+        take(1),
+        map((user) => check(user)),
+        catchError(() => {
+          router.navigate(['/login']);
+          return of(false);
+        }),
+      );
+    }
+    router.navigate(['/login']);
     return false;
   };
 }

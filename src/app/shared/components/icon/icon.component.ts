@@ -22,6 +22,8 @@ const PATHS: Record<string, string> = {
   check: 'M20 6 9 17l-5-5',
   chevron: 'm9 18 6-6-6-6',
   plus: 'M12 5v14M5 12h14',
+  tag: 'M20.6 13.4 12.4 5.2A2 2 0 0 0 11 4.6H5a1 1 0 0 0-1 1v6c0 .5.2 1 .6 1.4l8.2 8.2a2 2 0 0 0 2.8 0l5-5a2 2 0 0 0 0-2.8ZM7.5 8.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
+  x: 'M18 6 6 18M6 6l12 12',
 };
 
 @Component({

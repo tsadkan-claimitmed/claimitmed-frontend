@@ -10,6 +10,7 @@
       [ngModel]="searchQuery"
       (ngModelChange)="onSearchInput($event)"
       (focus)="onFocus()"
+      (blur)="onInputBlur()"
       autocomplete="off"
       role="combobox"
       aria-autocomplete="list"
@@ -17,7 +18,7 @@
       [attr.aria-controls]="inputId + '-listbox'"
     />
     @if (searchQuery && !disabled) {
-      <button type="button" class="search-clear" (click)="clearSelection()" aria-label="Clear selection">×</button>
+      <button type="button" class="search-clear" (mousedown)="$event.preventDefault(); clearSelection()" aria-label="Clear selection">×</button>
     }
   </div>
   @if (open && !disabled) {

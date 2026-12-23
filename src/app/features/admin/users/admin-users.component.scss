@@ -1,5 +1,53 @@
 @use 'styles/variables' as *;
 
+.user-filters {
+  display: contents;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+
+  app-option-search-select {
+    display: block;
+    width: 100%;
+  }
+}
+
+.filter-type {
+  order: 2;
+}
+
+.filter-insurer {
+  order: 3;
+}
+
+.filter-employer {
+  order: 4;
+}
+
+.filter-provider {
+  order: 5;
+}
+
+.filter-label {
+  font-size: $font-size-xs;
+  font-weight: 600;
+  color: $color-gray-600;
+  letter-spacing: 0.02em;
+}
+
+.filter-actions {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 1px;
+  order: 7;
+  grid-column: 1 / 3;
+  justify-content: flex-start;
+}
+
 .user-actions {
   margin-bottom: 1rem;
   padding-bottom: 1rem;

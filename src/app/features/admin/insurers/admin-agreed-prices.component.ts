@@ -1,5 +1,5 @@
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -28,10 +28,13 @@ import { OptionSearchSelectComponent, SearchSelectOption } from '../../../shared
   templateUrl: './admin-agreed-prices.component.html',
   styleUrl: './admin-agreed-prices.component.scss',
 })
-export class AdminAgreedPricesComponent implements OnInit {
+export class AdminAgreedPricesComponent implements OnInit, OnChanges {
   private readonly api = inject(AdminApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
+
+  @Input() insurerId: string | null = null;
+  @Input() embedded = false;
 
   insurer: Insurer | null = null;
   fees: ProviderServiceFeeRow[] = [];
@@ -56,7 +59,23 @@ export class AdminAgreedPricesComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    const insurerId = this.route.snapshot.paramMap.get('insurerId');
+    this.bootstrap(this.resolveInsurerId());
+    this.api.getProviders().subscribe({
+      next: (providers) => { this.allProviders = providers; },
+    });
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['insurerId'] && !changes['insurerId'].firstChange) {
+      this.bootstrap(this.resolveInsurerId());
+    }
+  }
+
+  private resolveInsurerId(): string | null {
+    return this.insurerId || this.route.snapshot.paramMap.get('insurerId');
+  }
+
+  private bootstrap(insurerId: string | null): void {
     if (!insurerId) {
       this.loading = false;
       this.errorMessage = 'Insurer is missing.';
@@ -66,7 +85,7 @@ export class AdminAgreedPricesComponent implements OnInit {
       next: (insurer) => {
         this.insurer = insurer;
         this.reload(() => {
-          if (this.route.snapshot.queryParamMap.get('add') === '1') {
+          if (!this.embedded && this.route.snapshot.queryParamMap.get('add') === '1') {
             this.openCreate();
           }
         });
@@ -75,9 +94,6 @@ export class AdminAgreedPricesComponent implements OnInit {
         this.loading = false;
         this.errorMessage = 'Unable to load this insurer.';
       },
-    });
-    this.api.getProviders().subscribe({
-      next: (providers) => { this.allProviders = providers; },
     });
   }
 

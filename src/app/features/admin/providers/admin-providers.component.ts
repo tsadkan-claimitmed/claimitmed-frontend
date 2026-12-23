@@ -1,4 +1,5 @@
 import { Component, inject, OnInit } from '@angular/core';
+import { forkJoin } from 'rxjs';
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import {
   AdminEntityCrudComponent,
@@ -6,8 +7,7 @@ import {
   CrudField,
 } from '../../../shared/components/admin-entity-crud/admin-entity-crud.component';
 import { ORG_CONTACT_CRUD_FIELDS } from '../../../shared/constants/org-contact-fields';
-import { Provider } from '../../../core/models';
-import { ProviderType } from '../../../core/models/enums';
+import { CatalogType, Provider } from '../../../core/models';
 
 @Component({
   selector: 'app-admin-providers',
@@ -52,33 +52,43 @@ export class AdminProvidersComponent implements OnInit {
     { key: 'status', label: 'Status' },
   ];
 
-  readonly fields: CrudField[] = [
-    { key: 'providerCode', label: 'Provider Code', required: true, placeholder: 'e.g. STPAUL-HOSP', readonlyOnEdit: true },
-    { key: 'name', label: 'Provider Name', placeholder: 'St. Paul Hospital' },
-    {
-      key: 'providerType',
-      label: 'Provider Type',
-      type: 'select',
-      options: [
-        { value: ProviderType.HOSPITAL, label: 'Hospital' },
-        { value: ProviderType.LABORATORY, label: 'Laboratory' },
-        { value: ProviderType.PHARMACY, label: 'Pharmacy' },
-      ],
-    },
-    { key: 'tin', label: 'TIN', placeholder: 'Ministry of Revenues TIN' },
-    { key: 'vatRegistrationNumber', label: 'VAT registration number', placeholder: 'VAT registration number' },
-    ...ORG_CONTACT_CRUD_FIELDS,
-  ];
+  fields: CrudField[] = [];
+  providerTypes: CatalogType[] = [];
 
   ngOnInit(): void { this.load(); }
 
   load(): void {
     this.loading = true;
     this.errorMessage = '';
-    this.api.getProviders().subscribe({
-      next: (items) => { this.items = items; this.loading = false; },
+    forkJoin({
+      providers: this.api.getProviders(),
+      types: this.api.getProviderTypes(),
+    }).subscribe({
+      next: ({ providers, types }) => {
+        this.providerTypes = types.filter((type) => type.active).sort((a, b) => a.sortOrder - b.sortOrder);
+        this.items = providers;
+        this.fields = this.buildFields();
+        this.loading = false;
+      },
       error: (err) => { this.errorMessage = err.userMessage ?? 'Failed to load providers.'; this.loading = false; },
     });
+  }
+
+  private buildFields(): CrudField[] {
+    return [
+      { key: 'providerCode', label: 'Provider Code', required: true, placeholder: 'e.g. STPAUL-HOSP', readonlyOnEdit: true },
+      { key: 'name', label: 'Provider Name', required: true, placeholder: 'St. Paul Hospital' },
+      {
+        key: 'providerType',
+        label: 'Provider Type',
+        type: 'search-select',
+        required: true,
+        options: this.providerTypes.map((type) => ({ value: type.code, label: type.name })),
+      },
+      { key: 'tin', label: 'TIN', placeholder: 'Ministry of Revenues TIN' },
+      { key: 'vatRegistrationNumber', label: 'VAT registration number', placeholder: 'VAT registration number' },
+      ...ORG_CONTACT_CRUD_FIELDS,
+    ];
   }
 
   onCreate(body: Record<string, unknown>): void {

@@ -6,6 +6,10 @@
   justify-content: space-between;
   gap: $spacing-lg;
   align-items: flex-start;
+
+  &.embedded-header {
+    margin-top: 0;
+  }
 }
 
 .back-link {
@@ -43,6 +47,12 @@
 .search-input {
   flex: 1;
   max-width: 280px;
+}
+
+.provider-filter {
+  min-width: 240px;
+  max-width: 320px;
+  flex: 1;
 }
 
 .result-count {

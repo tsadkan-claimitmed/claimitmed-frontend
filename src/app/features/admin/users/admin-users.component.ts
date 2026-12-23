@@ -7,13 +7,16 @@ import {
   CrudColumn,
   CrudField,
 } from '../../../shared/components/admin-entity-crud/admin-entity-crud.component';
-import { AppUser, Employer, Insurer, Provider } from '../../../core/models';
+import { OptionSearchSelectComponent, SearchSelectOption } from '../../../shared/components/option-search-select/option-search-select.component';
+import { AppUser, Employer, Insurer, PlatformRole, Provider } from '../../../core/models';
 import { UserType } from '../../../core/models/enums';
+
+type UserRow = AppUser & { roleLabel: string; organization: string };
 
 @Component({
   selector: 'app-admin-users',
   standalone: true,
-  imports: [AdminEntityCrudComponent, FormsModule],
+  imports: [AdminEntityCrudComponent, FormsModule, OptionSearchSelectComponent],
   templateUrl: './admin-users.component.html',
   styleUrl: './admin-users.component.scss',
 })
@@ -22,7 +25,7 @@ export class AdminUsersComponent implements OnInit {
 
   @ViewChild(AdminEntityCrudComponent) crudRef?: AdminEntityCrudComponent;
 
-  items: AppUser[] = [];
+  items: UserRow[] = [];
   loading = true;
   saving = false;
   errorMessage = '';
@@ -41,11 +44,17 @@ export class AdminUsersComponent implements OnInit {
   insurers: Insurer[] = [];
   employers: Employer[] = [];
   providers: Provider[] = [];
+  roles: PlatformRole[] = [];
+  filterUserType = '';
+  filterInsuranceCompanyId = '';
+  filterEmployerId = '';
+  filterProviderId = '';
 
   readonly columns: CrudColumn[] = [
     { key: 'phone', label: 'Phone' },
     { key: 'email', label: 'Email' },
-    { key: 'userType', label: 'Role' },
+    { key: 'roleLabel', label: 'Role' },
+    { key: 'organization', label: 'Organization' },
     { key: 'status', label: 'Status' },
   ];
 
@@ -59,19 +68,21 @@ export class AdminUsersComponent implements OnInit {
     this.loading = true;
     this.errorMessage = '';
     forkJoin({
-      users: this.api.getUsers(),
+      users: this.api.getUsers(this.currentFilters()),
       insurers: this.api.getInsurers(),
       employers: this.api.getEmployers(),
       providers: this.api.getProviders(),
+      roles: this.api.getRoles(),
     }).subscribe({
-      next: ({ users, insurers, employers, providers }) => {
-        this.items = users;
+      next: ({ users, insurers, employers, providers, roles }) => {
         this.insurers = insurers;
         this.employers = employers;
         this.providers = providers;
+        this.roles = roles.filter((role) => role.assignable);
+        this.items = users.map((user) => this.toRow(user));
         this.fields = this.buildFields();
         if (this.selectedUser) {
-          this.selectedUser = users.find((user) => user.id === this.selectedUser!.id) ?? null;
+          this.selectedUser = this.items.find((user) => user.id === this.selectedUser!.id) ?? null;
         }
         this.loading = false;
       },
@@ -189,19 +200,12 @@ export class AdminUsersComponent implements OnInit {
         type: 'select',
         required: true,
         readonlyOnEdit: true,
-        options: [
-          { value: UserType.ADMIN, label: 'Admin' },
-          { value: UserType.CLAIM_OFFICER, label: 'Claim Officer' },
-          { value: UserType.INSURER, label: 'Insurer' },
-          { value: UserType.EMPLOYER, label: 'Employer' },
-          { value: UserType.PROVIDER, label: 'Provider' },
-          { value: UserType.MEMBER, label: 'Member' },
-        ],
+        options: this.roleOptions(),
       },
       {
         key: 'insuranceCompanyId',
         label: 'Insurer',
-        type: 'select',
+        type: 'search-select',
         required: true,
         showWhen: { field: 'userType', values: [UserType.INSURER] },
         options: this.insurers.map((item) => ({ value: item.id, label: `${item.name} (${item.companyCode})` })),
@@ -225,7 +229,7 @@ export class AdminUsersComponent implements OnInit {
       {
         key: 'employerId',
         label: 'Employer',
-        type: 'select',
+        type: 'search-select',
         required: true,
         showWhen: { field: 'userType', values: [UserType.EMPLOYER] },
         options: this.employers.map((item) => ({ value: item.id, label: `${item.name} (${item.employerCode})` })),
@@ -233,7 +237,7 @@ export class AdminUsersComponent implements OnInit {
       {
         key: 'providerId',
         label: 'Provider',
-        type: 'select',
+        type: 'search-select',
         required: true,
         showWhen: { field: 'userType', values: [UserType.PROVIDER] },
         options: this.providers.map((item) => ({ value: item.id, label: `${item.name ?? item.providerCode} (${item.providerCode})` })),
@@ -285,5 +289,117 @@ export class AdminUsersComponent implements OnInit {
       delete value['password'];
     }
     return value;
+  }
+
+  get typeFilterOptions(): SearchSelectOption[] {
+    return this.roles.map((role) => ({ id: role.code, label: role.name }));
+  }
+
+  get insurerFilterOptions(): SearchSelectOption[] {
+    return this.insurers.map((item) => ({ id: item.id, label: item.name, hint: item.companyCode }));
+  }
+
+  get employerFilterOptions(): SearchSelectOption[] {
+    return this.employers.map((item) => ({ id: item.id, label: item.name, hint: item.employerCode }));
+  }
+
+  get providerFilterOptions(): SearchSelectOption[] {
+    return this.providers.map((item) => ({
+      id: item.id,
+      label: item.name ?? item.providerCode,
+      hint: item.providerCode,
+    }));
+  }
+
+  get hasActiveFilters(): boolean {
+    return !!(this.filterUserType || this.filterInsuranceCompanyId || this.filterEmployerId || this.filterProviderId);
+  }
+
+  onTypeFilterChange(value: string | null): void {
+    const next = value ?? '';
+    if (next === this.filterUserType) return;
+    this.filterUserType = next;
+    this.load();
+  }
+
+  onOrgFilterChange(kind: 'insurer' | 'employer' | 'provider', value: string | null): void {
+    const next = value ?? '';
+    const current =
+      kind === 'insurer' ? this.filterInsuranceCompanyId
+      : kind === 'employer' ? this.filterEmployerId
+      : this.filterProviderId;
+    if (next === current) return;
+
+    this.filterInsuranceCompanyId = kind === 'insurer' ? next : '';
+    this.filterEmployerId = kind === 'employer' ? next : '';
+    this.filterProviderId = kind === 'provider' ? next : '';
+    this.load();
+  }
+
+  clearFilters(): void {
+    if (!this.hasActiveFilters) return;
+    this.filterUserType = '';
+    this.filterInsuranceCompanyId = '';
+    this.filterEmployerId = '';
+    this.filterProviderId = '';
+    this.load();
+  }
+
+  private roleOptions(): { value: string; label: string }[] {
+    if (this.roles.length) {
+      return this.roles.map((role) => ({ value: role.code, label: role.name }));
+    }
+    return [
+      { value: UserType.ADMIN, label: 'Admin' },
+      { value: UserType.CLAIM_OFFICER, label: 'Claim Officer' },
+      { value: UserType.INSURER, label: 'Insurer' },
+      { value: UserType.EMPLOYER, label: 'Employer' },
+      { value: UserType.PROVIDER, label: 'Provider' },
+      { value: UserType.MEMBER, label: 'Member' },
+    ];
+  }
+
+  private toRow(user: AppUser): UserRow {
+    const role = this.roles.find((item) => item.code === user.userType);
+    return {
+      ...user,
+      roleLabel: role?.name ?? this.formatRole(user.userType),
+      organization: this.organizationLabel(user),
+    };
+  }
+
+  private organizationLabel(user: AppUser): string {
+    if (user.insuranceCompanyId) {
+      const insurer = this.insurers.find((item) => item.id === user.insuranceCompanyId);
+      if (insurer) return insurer.name;
+    }
+    if (user.employerId) {
+      const employer = this.employers.find((item) => item.id === user.employerId);
+      if (employer) return employer.name;
+    }
+    if (user.providerId) {
+      const provider = this.providers.find((item) => item.id === user.providerId);
+      if (provider) return provider.name || provider.providerCode;
+    }
+    if (user.managesAllInsurers) return 'All insurers';
+    return '—';
+  }
+
+  private formatRole(code: string): string {
+    return code.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+  }
+
+  private currentFilters(): {
+    userType?: string;
+    insuranceCompanyId?: string;
+    employerId?: string;
+    providerId?: string;
+  } {
+    return {
+      userType: this.filterUserType || undefined,
+      insuranceCompanyId: this.filterInsuranceCompanyId || undefined,
+      employerId: this.filterEmployerId || undefined,
+      providerId: this.filterProviderId || undefined,
+    };
   }
 }

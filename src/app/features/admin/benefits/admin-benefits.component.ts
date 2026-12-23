@@ -45,7 +45,6 @@ export class AdminBenefitsComponent implements OnInit {
     { key: 'name', label: 'Name' },
     { key: 'eligibleSex', label: 'Eligible sex' },
     { key: 'careTypeIds', label: 'Care types' },
-    { key: 'description', label: 'Description' },
   ];
 
   fields: CrudField[] = [];
@@ -113,6 +112,48 @@ export class AdminBenefitsComponent implements OnInit {
         },
       },
       { key: 'description', label: 'Description', type: 'textarea' },
+      {
+        key: 'eligibleRelationships',
+        label: 'Eligible relationships',
+        placeholder: 'PRIMARY,SPOUSE or leave blank for all enrolled',
+      },
+      {
+        key: 'conditionsEligibility',
+        label: 'Conditions and eligibility',
+        type: 'textarea',
+        placeholder: 'Written authorization; principal or spouse only; age or waiting-period rules',
+      },
+      {
+        key: 'limitsPayment',
+        label: 'Limits / payment',
+        type: 'textarea',
+        placeholder: 'Schedule limit; copay notes; discharge meds 14 days; one pair per year',
+      },
+      {
+        key: 'coveredServices',
+        label: 'Covered services',
+        type: 'textarea',
+        placeholder: 'One service or rule per line',
+        format: (value) => this.listPreview(value),
+      },
+      {
+        key: 'excludedServices',
+        label: 'Excluded / restricted services',
+        type: 'textarea',
+        placeholder: 'One exclusion per line',
+        format: (value) => this.listPreview(value),
+      },
     ];
+  }
+
+  private listPreview(value: unknown): string {
+    if (value == null || value === '') return '—';
+    const lines = String(value)
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return '—';
+    if (lines.length === 1) return lines[0];
+    return `${lines[0]} (+${lines.length - 1})`;
   }
 }

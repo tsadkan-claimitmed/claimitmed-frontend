@@ -42,31 +42,48 @@
 
 <div class="list-toolbar card">
   @if (showInsurerFilter) {
-    <label class="search-label" for="insurer-claims-insurer-filter">Insurer</label>
-    <select
-      id="insurer-claims-insurer-filter"
-      class="filter-select"
-      [ngModel]="filterInsuranceCompanyId"
-      (ngModelChange)="onInsuranceCompanyChange($event)"
-    >
-      <option value="">All insurers</option>
-      @for (insurer of insurers; track insurer.id) {
-        <option [value]="insurer.id">{{ insurer.name }} ({{ insurer.companyCode }})</option>
-      }
-    </select>
+    <div class="toolbar-field">
+      <label class="search-label" for="insurer-claims-insurer-filter">Insurer</label>
+      <div class="search-select-field">
+        <app-option-search-select
+          inputId="insurer-claims-insurer-filter"
+          placeholder="Search insurers"
+          emptyMessage="No insurers match"
+          [options]="insurerFilterOptions"
+          [ngModel]="filterInsuranceCompanyId"
+          (ngModelChange)="onInsuranceCompanyChange($event)"
+        />
+      </div>
+    </div>
   }
 
-  <label class="search-label" for="insurer-claims-payment-type">Type</label>
-  <select
-    id="insurer-claims-payment-type"
-    class="filter-select"
-    [ngModel]="filterPaymentType"
-    (ngModelChange)="onPaymentTypeChange($event)"
-  >
-    @for (option of paymentTypeOptions; track option.value) {
-      <option [value]="option.value">{{ option.label }}</option>
-    }
-  </select>
+  <div class="toolbar-field">
+    <label class="search-label" for="insurer-claims-provider-filter">Provider</label>
+    <div class="search-select-field">
+      <app-option-search-select
+        inputId="insurer-claims-provider-filter"
+        placeholder="Search providers"
+        emptyMessage="No providers match"
+        [options]="providerFilterOptions"
+        [ngModel]="filterProviderId"
+        (ngModelChange)="onProviderFilterChange($event)"
+      />
+    </div>
+  </div>
+
+  <div class="toolbar-field">
+    <label class="search-label" for="insurer-claims-payment-type">Type</label>
+    <select
+      id="insurer-claims-payment-type"
+      class="filter-select"
+      [ngModel]="filterPaymentType"
+      (ngModelChange)="onPaymentTypeChange($event)"
+    >
+      @for (option of paymentTypeOptions; track option.value) {
+        <option [value]="option.value">{{ option.label }}</option>
+      }
+    </select>
+  </div>
 
   <label class="search-label" for="insurer-claims-date-from">From</label>
   <div class="date-field">

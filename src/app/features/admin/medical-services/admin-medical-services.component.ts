@@ -126,7 +126,7 @@ export class AdminMedicalServicesComponent implements OnInit {
       {
         key: 'categoryId',
         label: 'Category',
-        type: 'select',
+        type: 'search-select',
         required: true,
         options: this.categories.map((row) => ({ value: row.id, label: row.name })),
       },

@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Subscription } from 'rxjs';
 import { LoadingSpinnerComponent } from '../loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../empty-state/empty-state.component';
+import { OptionSearchSelectComponent } from '../option-search-select/option-search-select.component';
 import { DebouncedSearchService } from '../../../core/services/debounced-search.service';
 
 export interface CrudColumn {
@@ -15,7 +16,7 @@ export interface CrudColumn {
 export interface CrudField {
   key: string;
   label: string;
-  type?: 'text' | 'textarea' | 'select' | 'multiselect' | 'checkbox' | 'number' | 'email' | 'tel' | 'password' | 'date';
+  type?: 'text' | 'textarea' | 'select' | 'search-select' | 'multiselect' | 'checkbox' | 'number' | 'email' | 'tel' | 'password' | 'date';
   required?: boolean;
   placeholder?: string;
   options?: { value: string; label: string }[];
@@ -32,7 +33,7 @@ type SortDirection = 'asc' | 'desc';
 @Component({
   selector: 'app-admin-entity-crud',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LoadingSpinnerComponent, EmptyStateComponent],
+  imports: [CommonModule, ReactiveFormsModule, LoadingSpinnerComponent, EmptyStateComponent, OptionSearchSelectComponent],
   templateUrl: './admin-entity-crud.component.html',
   styleUrl: './admin-entity-crud.component.scss',
 })
@@ -49,6 +50,8 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) title!: string;
   @Input({ required: true }) subtitle!: string;
   @Input() createButtonLabel = 'Create New';
+  @Input() hideCreate = false;
+  @Input() stackedToolbar = false;
   @Input({ required: true }) columns!: CrudColumn[];
   @Input({ required: true }) fields!: CrudField[];
   @Input() detailFields: CrudField[] = [];
@@ -67,11 +70,7 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
   @Input() set savedSuccessfully(value: number) {
     if (value > this.lastSavedToken) {
       this.lastSavedToken = value;
-      if (this.selectedItem) {
-        this.mode = 'view';
-      } else {
-        this.closePanel();
-      }
+      this.closePanel();
     }
   }
 
@@ -556,7 +555,7 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
     if (field?.type === 'checkbox') {
       return value === true ? 'Yes' : 'No';
     }
-    if (field?.type === 'select' && field.options?.length) {
+    if ((field?.type === 'select' || field?.type === 'search-select') && field.options?.length) {
       const match = field.options.find((option) => option.value === String(value ?? ''));
       return match?.label ?? this.formatLabel(value);
     }
@@ -587,6 +586,10 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
     if (field.type === 'checkbox') return false;
     if (field.type === 'multiselect') return [];
     return '';
+  }
+
+  searchSelectOptions(field: CrudField) {
+    return (field.options ?? []).map((option) => ({ id: option.value, label: option.label }));
   }
 
   fieldError(field: CrudField): string {

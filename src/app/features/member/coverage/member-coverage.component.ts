@@ -7,7 +7,6 @@ import {
   MemberPolicyOverview,
   MemberCoveredService,
   MemberInNetworkProvider,
-  CoveragePool,
 } from '../../../core/models';
 import { PolicyNetworkType } from '../../../core/models/enums';
 
@@ -84,13 +83,6 @@ export class MemberCoverageComponent implements OnInit {
         this.providersLoaded = true;
       },
     });
-  }
-
-  usagePercent(pool: CoveragePool): number {
-    const limit = this.toNumber(pool.annualLimit);
-    const consumed = this.toNumber(pool.consumedAmount);
-    if (limit === 0) return 0;
-    return Math.min(100, Math.round((consumed / limit) * 100));
   }
 
   toNumber(value: number | string): number {

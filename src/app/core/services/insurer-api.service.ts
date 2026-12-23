@@ -13,6 +13,7 @@ import {
   MemberListItem,
   Insurer,
   InsurerNetworkLink,
+  Provider,
   EligibilityCheck,
   CoveragePool,
   TreatmentCase,
@@ -31,6 +32,10 @@ export class InsurerApiService {
 
   getInsurers(): Observable<Insurer[]> {
     return this.http.get<Insurer[]>(`${this.base}/insurers`);
+  }
+
+  getProviders(): Observable<Provider[]> {
+    return this.http.get<Provider[]>(`${this.base}/providers`);
   }
 
   getPolicies(): Observable<Policy[]> {

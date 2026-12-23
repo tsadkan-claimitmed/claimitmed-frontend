@@ -5,9 +5,11 @@
       <p class="subtitle">{{ subtitle }}</p>
     </div>
     <div class="header-actions">
-      <button type="button" class="crud-btn crud-btn-primary" (click)="openCreate()">
-        + {{ createButtonLabel }}
-      </button>
+      @if (!hideCreate) {
+        <button type="button" class="crud-btn crud-btn-primary" (click)="openCreate()">
+          + {{ createButtonLabel }}
+        </button>
+      }
     </div>
   </div>
 </div>
@@ -19,56 +21,61 @@
 <div class="crud-layout">
   <ng-content select="[list-sidebar]"></ng-content>
   <section class="crud-list card">
-    @if (!loading) {
-      <div class="list-toolbar">
-        <label class="search-label" for="crud-search">Search</label>
-        <div class="search-field">
-          <span class="search-icon" aria-hidden="true">🔍</span>
-          <input
-            #searchInput
-            id="crud-search"
-            type="text"
-            role="searchbox"
-            name="entity-list-filter"
-            class="search-input"
-            [placeholder]="searchHint"
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-            data-lpignore="true"
-            data-1p-ignore
-            [readonly]="searchReadonly || searchLocked"
-            [value]="searchQuery"
-            (focus)="enableSearchEditing()"
-            (input)="onSearchInput($any($event.target).value)"
-          />
-          @if (searchQuery) {
-            <button type="button" class="search-clear" (click)="clearSearch()" aria-label="Clear search">×</button>
-          }
-        </div>
-        @if (hasStatusFilter) {
-          <label class="search-label" for="crud-status-filter">Status</label>
-          <select
-            id="crud-status-filter"
-            class="filter-select"
-            [value]="statusFilter"
-            (change)="onStatusFilterChange($any($event.target).value)"
-          >
-            <option value="">All statuses</option>
-            @for (status of statusFilterOptions; track status) {
-              <option [value]="status">{{ formatLabel(status) }}</option>
+    <div class="list-toolbar" [class.toolbar-grid]="stackedToolbar">
+        <div class="toolbar-field toolbar-search">
+          <label class="search-label" for="crud-search">Search</label>
+          <div class="search-field">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              #searchInput
+              id="crud-search"
+              type="text"
+              role="searchbox"
+              name="entity-list-filter"
+              class="search-input"
+              [placeholder]="searchHint"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              data-lpignore="true"
+              data-1p-ignore
+              [readonly]="searchReadonly || searchLocked"
+              [value]="searchQuery"
+              (focus)="enableSearchEditing()"
+              (input)="onSearchInput($any($event.target).value)"
+            />
+            @if (searchQuery) {
+              <button type="button" class="search-clear" (click)="clearSearch()" aria-label="Clear search">×</button>
             }
-          </select>
+          </div>
+        </div>
+        <ng-content select="[crud-filters]"></ng-content>
+        @if (hasStatusFilter) {
+          <div class="toolbar-field toolbar-status">
+            <label class="search-label" for="crud-status-filter">Status</label>
+            <select
+              id="crud-status-filter"
+              class="filter-select"
+              [value]="statusFilter"
+              (change)="onStatusFilterChange($any($event.target).value)"
+            >
+              <option value="">All statuses</option>
+              @for (status of statusFilterOptions; track status) {
+                <option [value]="status">{{ formatLabel(status) }}</option>
+              }
+            </select>
+          </div>
         }
         <span class="result-count">
-          @if (searchQuery.trim() || statusFilter) {
+          @if (loading) {
+            Loading…
+          } @else if (searchQuery.trim() || statusFilter) {
             {{ displayedItems.length }} of {{ items.length }} shown
           } @else {
             {{ items.length }} {{ items.length === 1 ? 'item' : 'items' }}
           }
         </span>
       </div>
-    }
 
     @if (loading) {
       <app-loading-spinner [message]="'Loading ' + title.toLowerCase() + '...'" />
@@ -296,6 +303,13 @@
                         <option [value]="opt.value">{{ opt.label }}</option>
                       }
                     </select>
+                  } @else if (field.type === 'search-select') {
+                    <app-option-search-select
+                      [inputId]="field.key"
+                      [formControlName]="field.key"
+                      [placeholder]="field.placeholder || 'Search...'"
+                      [options]="searchSelectOptions(field)"
+                    />
                   } @else if (field.type === 'multiselect') {
                     <div class="multi-select">
                       @if (!field.options?.length) {

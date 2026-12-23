@@ -85,6 +85,10 @@
                 <dt>{{ config.careSettingName || config.careSettingCode }} preauth</dt>
                 <dd>{{ config.requiresPreauthorization ? 'Required' : 'N/A' }}</dd>
               </div>
+              <div>
+                <dt>{{ config.careSettingName || config.careSettingCode }} visits / period</dt>
+                <dd>{{ config.maxUsesPerPeriod ?? 'Unlimited' }}</dd>
+              </div>
             }
             @if (isWalletPolicy()) {
               <div><dt>Policy Limit</dt><dd>{{ walletLimitDisplay() }}</dd></div>

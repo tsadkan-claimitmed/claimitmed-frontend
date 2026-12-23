@@ -64,6 +64,7 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
     memberSharePercent: FormControl<number | null>;
     creditCutoffPercent: FormControl<number | null>;
     requiresPreauthorization: FormControl<boolean>;
+    maxUsesPerPeriod: FormControl<number | null>;
   }>> = {};
 
   readonly policyStatuses = ['ACTIVE', 'INACTIVE', 'EXPIRED'];
@@ -169,7 +170,10 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
     return !!control && control.invalid && (control.touched || this.submitted);
   }
 
-  percentInvalid(typeId: string, controlName: 'memberSharePercent' | 'creditCutoffPercent'): boolean {
+  percentInvalid(
+    typeId: string,
+    controlName: 'memberSharePercent' | 'creditCutoffPercent' | 'maxUsesPerPeriod',
+  ): boolean {
     const control = this.percentForms[typeId]?.get(controlName);
     return !!control && control.invalid && (control.touched || this.submitted);
   }
@@ -217,6 +221,9 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
         memberSharePercent: Number(percents.memberSharePercent),
         creditCutoffPercent: Number(percents.creditCutoffPercent),
         requiresPreauthorization: percents.requiresPreauthorization === true,
+        maxUsesPerPeriod: percents.maxUsesPerPeriod != null && percents.maxUsesPerPeriod >= 1
+          ? Number(percents.maxUsesPerPeriod)
+          : null,
       };
     });
   }
@@ -429,6 +436,7 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
         Validators.max(100),
       ]),
       requiresPreauthorization: this.fb.control<boolean>(false, { nonNullable: true }),
+      maxUsesPerPeriod: this.fb.control<number | null>(null, [Validators.min(1)]),
     });
   }
 
@@ -475,6 +483,7 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
               memberSharePercent: Number(config.memberSharePercent),
               creditCutoffPercent: Number(config.creditCutoffPercent),
               requiresPreauthorization: config.requiresPreauthorization === true,
+              maxUsesPerPeriod: config.maxUsesPerPeriod ?? null,
             });
           }
         }

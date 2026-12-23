@@ -78,6 +78,8 @@ export class ShellComponent {
         { label: 'Policies', route: '/portal/admin/policies', icon: 'file' },
         { label: 'Employers', route: '/portal/admin/employers', icon: 'building' },
         { label: 'Providers', route: '/portal/admin/providers', icon: 'hospital' },
+        { label: 'Provider types', route: '/portal/admin/provider-types', icon: 'tag' },
+        { label: 'User roles', route: '/portal/admin/roles', icon: 'shield' },
         { label: 'Users', route: '/portal/admin/users', icon: 'user' },
         { label: 'Claims', route: '/portal/admin/claims', icon: 'scale' },
         { label: 'Fraud Rules', route: '/portal/admin/fraud', icon: 'search' },

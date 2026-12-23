@@ -9,7 +9,8 @@ import { StatusBadgeComponent } from '../../../shared/components/status-badge/st
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { DualRangeSliderComponent } from '../../../shared/components/dual-range-slider/dual-range-slider.component';
-import { Claim, ClaimBatchPayPreview, Insurer } from '../../../core/models';
+import { OptionSearchSelectComponent, SearchSelectOption } from '../../../shared/components/option-search-select/option-search-select.component';
+import { Claim, ClaimBatchPayPreview, Insurer, Provider } from '../../../core/models';
 import { ClaimStatus, PaymentResponsibility, UserType } from '../../../core/models/enums';
 import { claimTypeLabel } from '../../../shared/utils/claim-type-label';
 
@@ -34,6 +35,7 @@ type SortDirection = 'asc' | 'desc';
     LoadingSpinnerComponent,
     EmptyStateComponent,
     DualRangeSliderComponent,
+    OptionSearchSelectComponent,
   ],
   templateUrl: './insurer-claims.component.html',
   styleUrl: './insurer-claims.component.scss',
@@ -74,6 +76,7 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
 
   claims: Claim[] = [];
   insurers: Insurer[] = [];
+  providers: Provider[] = [];
   batchPayProviders: { id: string; name: string }[] = [];
   filterInsuranceCompanyId = '';
   filterProviderId = '';
@@ -118,6 +121,9 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
         this.loadBatchPayProviders();
       });
     }
+    this.api.getProviders().subscribe({
+      next: (providers) => { this.providers = providers; },
+    });
     this.loadClaims();
     this.loadBatchPayProviders();
   }
@@ -165,8 +171,24 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
     this.searchHandler.update(value);
   }
 
-  onInsuranceCompanyChange(value: string): void {
-    this.filterInsuranceCompanyId = value;
+  get insurerFilterOptions(): SearchSelectOption[] {
+    return this.insurers.map((insurer) => ({
+      id: insurer.id,
+      label: insurer.name,
+      hint: insurer.companyCode,
+    }));
+  }
+
+  get providerFilterOptions(): SearchSelectOption[] {
+    return this.providers.map((provider) => ({
+      id: provider.id,
+      label: provider.name || provider.providerCode,
+      hint: provider.providerCode,
+    }));
+  }
+
+  onInsuranceCompanyChange(value: string | null): void {
+    this.filterInsuranceCompanyId = value ?? '';
     this.page = 1;
     if (this.showInsurerFilter) {
       void this.router.navigate([], {
@@ -189,6 +211,7 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
     this.filterDateTo = '';
     this.filterPaymentType = '';
     this.filterInsuranceCompanyId = '';
+    this.filterProviderId = '';
     this.amountFilterEnabled = false;
     this.page = 1;
     if (this.showInsurerFilter) {
@@ -265,6 +288,7 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
       this.filterDateTo ||
       this.filterPaymentType ||
       this.filterInsuranceCompanyId ||
+      this.filterProviderId ||
       this.amountFilterEnabled,
     );
   }
@@ -407,8 +431,8 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
     return this.canBatchPay && this.activeStatus === ClaimStatus.APPROVED;
   }
 
-  onProviderFilterChange(value: string): void {
-    this.filterProviderId = value;
+  onProviderFilterChange(value: string | null): void {
+    this.filterProviderId = value ?? '';
     this.selectedClaimIds.clear();
     this.page = 1;
     this.loadClaims();
@@ -547,7 +571,11 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
     this.api.getBatchPayProviders(this.filterInsuranceCompanyId || undefined).subscribe({
       next: (providers) => {
         this.batchPayProviders = providers;
-        if (this.filterProviderId && !providers.some((provider) => provider.id === this.filterProviderId)) {
+        if (
+          this.showBatchPay &&
+          this.filterProviderId &&
+          !providers.some((provider) => provider.id === this.filterProviderId)
+        ) {
           this.filterProviderId = '';
         }
       },

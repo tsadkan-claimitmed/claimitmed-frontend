@@ -410,9 +410,8 @@ export interface MemberPolicyOverview {
   employer: MemberPolicyOrgSummary;
   familyGroup: { id: string; familyCode: string };
   familyMembers: Member[];
-  coverage: MemberCoverageBalance[];
+  coverage: MemberVisibleBenefit[];
   coveredServices: MemberCoveredService[];
-  totalRemainingCoverage: string;
 }
 
 export interface CoveragePool {
@@ -460,6 +459,9 @@ export interface EligibilityPolicyOption {
   careSettingName?: string | null;
   memberPayCopy?: string;
   cashlessRefusalReason?: string | null;
+  maxVisitsPerPeriod?: number | null;
+  visitsUsedThisPeriod?: number;
+  visitsRemainingThisPeriod?: number | null;
   visitDate?: string;
   insuranceCompanyId?: string;
   insuranceCompanyName?: string;
@@ -499,6 +501,21 @@ export interface CareSettingType {
   active: boolean;
 }
 
+export interface CatalogType {
+  id: string;
+  code: string;
+  name: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PlatformRole {
+  code: string;
+  name: string;
+  assignable: boolean;
+  permissions: { code: string; name: string }[];
+}
+
 export interface PolicyCareSettingConfig {
   id?: string;
   policyId?: string;
@@ -508,6 +525,7 @@ export interface PolicyCareSettingConfig {
   memberSharePercent: string | number;
   creditCutoffPercent: string | number;
   requiresPreauthorization?: boolean;
+  maxUsesPerPeriod?: number | null;
 }
 
 export interface Policy {
@@ -644,6 +662,16 @@ export interface MemberPolicySummary {
   employerId: string;
   employerName: string;
   employerCode: string;
+}
+
+export interface MemberVisibleBenefit {
+  poolId: string;
+  benefitId: string | null;
+  benefitName: string;
+  coverageScope: string;
+  annualLimit: string;
+  benefitPeriodStart: string;
+  benefitPeriodEnd: string;
 }
 
 export interface MemberCoverageBalance {
@@ -849,6 +877,10 @@ export interface Benefit {
   careSetting?: string;
   eligibleRelationships?: string | null;
   eligibleSex?: string | null;
+  conditionsEligibility?: string | null;
+  limitsPayment?: string | null;
+  coveredServices?: string | null;
+  excludedServices?: string | null;
   careTypeIds?: string[];
 }
 

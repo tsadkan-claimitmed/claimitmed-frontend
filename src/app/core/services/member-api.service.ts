@@ -10,7 +10,7 @@ import {
   MemberInNetworkProvider,
   MemberBankAccount,
   MemberTreatmentListItem,
-  CoveragePool,
+  MemberVisibleBenefit,
   PaginatedResponse,
   TreatmentDetail,
 } from '../models';
@@ -28,8 +28,8 @@ export class MemberApiService {
     return this.http.get<MemberProfile>(`${this.base}/me`);
   }
 
-  getCoverage(): Observable<CoveragePool[]> {
-    return this.http.get<CoveragePool[]>(`${this.base}/coverage`);
+  getCoverage(): Observable<MemberVisibleBenefit[]> {
+    return this.http.get<MemberVisibleBenefit[]>(`${this.base}/coverage`);
   }
 
   getPolicyOverview(): Observable<MemberPolicyOverview> {

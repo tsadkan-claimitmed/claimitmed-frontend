@@ -122,12 +122,60 @@
 
 .list-toolbar {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: $spacing-md;
   flex-wrap: wrap;
   padding: $spacing-md $spacing-lg;
   border-bottom: 1px solid $color-gray-200;
   background: $color-gray-50;
+}
+
+.toolbar-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.list-toolbar:not(.toolbar-grid) {
+  .toolbar-search {
+    flex: 1;
+    min-width: 220px;
+    max-width: 420px;
+  }
+
+  .search-field {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.toolbar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+
+  .search-field,
+  .filter-select {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .toolbar-search {
+    order: 1;
+  }
+
+  .toolbar-status {
+    order: 6;
+  }
+
+  .result-count {
+    order: 8;
+    grid-column: 3;
+    margin-left: 0;
+    justify-self: end;
+  }
 }
 
 .search-label {
@@ -313,6 +361,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  overflow-x: hidden;
   padding: $spacing-lg;
 }
 

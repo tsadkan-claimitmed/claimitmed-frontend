@@ -112,6 +112,13 @@
               } @else if (option.reimbursementOnly) {
                 <p class="policy-copay">{{ selectedCareTypeName() }}: collect in full today</p>
               }
+              @if (option.maxVisitsPerPeriod) {
+                <p class="policy-copay">
+                  {{ selectedCareTypeName() }}:
+                  {{ option.visitsUsedThisPeriod ?? 0 }} of {{ option.maxVisitsPerPeriod }}
+                  visits this period
+                </p>
+              }
             </button>
           }
         </div>

@@ -1,10 +1,11 @@
-<div class="page-header prices-header">
+<div class="page-header prices-header" [class.embedded-header]="embedded">
   <div>
-    <a [routerLink]="['/portal/admin/insurers', insurer?.id]" class="back-link">← {{ insurer?.name || 'Insurer' }}</a>
-    <h1>Agreed services</h1>
+    @if (!embedded) {
+      <a [routerLink]="['/portal/admin/insurers', insurer?.id]" class="back-link">← {{ insurer?.name || 'Insurer' }}</a>
+    }
+    <h1>Agreed prices</h1>
     <p class="subtitle">
-      Configure network prices for {{ insurer?.name || 'this insurer' }}.
-      Claims use these rates when a provider is in network.
+      Search, add, and update network prices for {{ insurer?.name || 'this insurer' }}.
     </p>
   </div>
   <button type="button" class="btn-primary" (click)="openCreate()" [disabled]="!insurer">Add agreed price</button>
@@ -25,12 +26,16 @@
     (ngModelChange)="onSearchChange($event)"
   />
   <label class="field-label" for="agreed-provider">Provider</label>
-  <select id="agreed-provider" class="filter-select" [ngModel]="filterProviderId" (ngModelChange)="onProviderFilterChange($event)">
-    <option value="">All providers</option>
-    @for (provider of providerOptions; track provider.id) {
-      <option [value]="provider.id">{{ provider.label }}</option>
-    }
-  </select>
+  <div class="provider-filter">
+    <app-option-search-select
+      inputId="agreed-provider"
+      placeholder="Search providers"
+      emptyMessage="No providers match"
+      [options]="providerOptions"
+      [ngModel]="filterProviderId"
+      (ngModelChange)="onProviderFilterChange($event ?? '')"
+    />
+  </div>
   <span class="result-count">{{ filteredFees.length }} {{ filteredFees.length === 1 ? 'price' : 'prices' }}</span>
 </div>
 
