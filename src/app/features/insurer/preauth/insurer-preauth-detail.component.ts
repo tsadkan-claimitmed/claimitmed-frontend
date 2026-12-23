@@ -4,8 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ConfigService } from '../../../core/services/config.service';
 import { InsurerApiService } from '../../../core/services/insurer-api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { PreauthReviewDetail, PreauthStatusHistoryEntry, TreatmentDocument, TreatmentItem } from '../../../core/models';
-import { DocumentType, PreauthLineDecision, PreauthStatus, TreatmentCaseStatus } from '../../../core/models/enums';
+import { DocumentType, PreauthLineDecision, PreauthStatus, TreatmentCaseStatus, UserType } from '../../../core/models/enums';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { formatEnumLabel } from '../../../shared/features/policies/policy-detail.utils';
@@ -27,6 +28,7 @@ import { formatEnumLabel } from '../../../shared/features/policies/policy-detail
 })
 export class InsurerPreauthDetailComponent implements OnInit {
   private readonly api = inject(InsurerApiService);
+  private readonly auth = inject(AuthService);
   private readonly config = inject(ConfigService);
   private readonly route = inject(ActivatedRoute);
 
@@ -67,8 +69,17 @@ export class InsurerPreauthDetailComponent implements OnInit {
     this.loadDetail(treatmentId);
   }
 
+  canDecide(): boolean {
+    const role = this.auth.currentUser?.userType;
+    return role === UserType.CLAIM_OFFICER || role === UserType.ADMIN;
+  }
+
   isPending(): boolean {
     return this.detail?.decisionSummary.preauthStatus === PreauthStatus.PENDING;
+  }
+
+  canActOnPending(): boolean {
+    return this.canDecide() && this.isPending();
   }
 
   isNeedInfo(): boolean {

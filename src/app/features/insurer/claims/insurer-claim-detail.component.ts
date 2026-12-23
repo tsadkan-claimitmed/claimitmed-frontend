@@ -2,8 +2,9 @@ import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { InsurerApiService } from '../../../core/services/insurer-api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ClaimDetail } from '../../../core/models';
-import { ClaimStatus } from '../../../core/models/enums';
+import { ClaimStatus, UserType } from '../../../core/models/enums';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ClaimWorkspaceComponent } from '../../../shared/components/claim-workspace/claim-workspace.component';
@@ -23,6 +24,8 @@ import { ClaimWorkspaceComponent } from '../../../shared/components/claim-worksp
         [backLink]="claimsBasePath"
         [preauthBasePath]="preauthBasePath"
         [canAdjudicate]="canAdjudicate"
+        [canPay]="canPay"
+        [canReturnToOfficer]="canReturnToOfficer"
         [canRetryPayment]="canRetryPayment"
         [showReviewerExtras]="true"
         [showFraud]="showFraudTab"
@@ -30,6 +33,8 @@ import { ClaimWorkspaceComponent } from '../../../shared/components/claim-worksp
         [errorMessage]="errorMessage"
         [successMessage]="successMessage"
         (approve)="confirmApproveClaim()"
+        (confirmPay)="confirmPay()"
+        (returnToOfficer)="returnToOfficer($event)"
         (retryPayment)="retryPayment()"
         (rejectClaim)="reject($event)"
         (requestInfo)="requestInfo($event)"
@@ -39,6 +44,7 @@ import { ClaimWorkspaceComponent } from '../../../shared/components/claim-worksp
 })
 export class InsurerClaimDetailComponent implements OnInit, OnDestroy {
   private readonly api = inject(InsurerApiService);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private paymentPollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -72,8 +78,19 @@ export class InsurerClaimDetailComponent implements OnInit, OnDestroy {
     return (
       this.claim.status === ClaimStatus.UNDER_REVIEW ||
       this.claim.status === ClaimStatus.REIMBURSEMENT_REVIEW ||
+      this.claim.status === ClaimStatus.RETURNED_TO_OFFICER ||
       this.claim.status === ClaimStatus.SUBMITTED
     );
+  }
+
+  get canPay(): boolean {
+    const role = this.auth.currentUser?.userType;
+    if (!this.claim || this.claim.status !== ClaimStatus.APPROVED) return false;
+    return role === UserType.INSURER || role === UserType.ADMIN;
+  }
+
+  get canReturnToOfficer(): boolean {
+    return this.canPay;
   }
 
   get canRetryPayment(): boolean {
@@ -88,7 +105,7 @@ export class InsurerClaimDetailComponent implements OnInit, OnDestroy {
     this.api.approveClaim(this.claim.id, {}).subscribe({
       next: () => {
         this.actionLoading = false;
-        this.successMessage = 'Claim approved. Payment processing has started.';
+        this.successMessage = 'Claim approved. The insurer can confirm payment.';
         this.loadClaim(this.claim!.id);
       },
       error: (err) => {
@@ -130,6 +147,42 @@ export class InsurerClaimDetailComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.actionLoading = false;
         this.errorMessage = err.userMessage ?? 'Failed to request information.';
+      },
+    });
+  }
+
+  confirmPay(): void {
+    if (!this.claim || this.actionLoading) return;
+    this.actionLoading = true;
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.api.confirmPayClaim(this.claim.id).subscribe({
+      next: () => {
+        this.actionLoading = false;
+        this.successMessage = 'Payment confirmed.';
+        this.loadClaim(this.claim!.id);
+      },
+      error: (err) => {
+        this.actionLoading = false;
+        this.errorMessage = err.userMessage ?? 'Failed to confirm payment.';
+      },
+    });
+  }
+
+  returnToOfficer(comment: string): void {
+    if (!this.claim || this.actionLoading) return;
+    this.actionLoading = true;
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.api.returnClaimToOfficer(this.claim.id, comment).subscribe({
+      next: () => {
+        this.actionLoading = false;
+        this.successMessage = 'Claim returned to the claim officer.';
+        this.loadClaim(this.claim!.id);
+      },
+      error: (err) => {
+        this.actionLoading = false;
+        this.errorMessage = err.userMessage ?? 'Failed to return claim.';
       },
     });
   }

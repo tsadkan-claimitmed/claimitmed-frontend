@@ -97,6 +97,31 @@
   font-size: $font-size-xs;
 }
 
+.rx-meta {
+  margin: 4px 0 0;
+  display: grid;
+  gap: 2px;
+}
+
+.rx-row {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0.4rem;
+  font-size: $font-size-xs;
+  line-height: 1.35;
+
+  dt {
+    margin: 0;
+    color: $color-gray-500;
+    font-weight: 500;
+  }
+
+  dd {
+    margin: 0;
+    color: $color-gray-800;
+  }
+}
+
 .selected-services,
 .selected-files {
   list-style: none;

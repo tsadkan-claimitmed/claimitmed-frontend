@@ -5,6 +5,7 @@ import { ConfigService } from './config.service';
 import {
   AppUser,
   Claim,
+  ClaimBatchPayPreview,
   ClaimDetail,
   Policy,
   Member,
@@ -98,6 +99,7 @@ export class InsurerApiService {
     maxAmount?: number;
     sort?: string;
     insuranceCompanyId?: string;
+    providerId?: string;
   }): Observable<PaginatedResponse<Claim>> {
     let paramsBuilder = new HttpParams()
       .set('status', params.status)
@@ -128,6 +130,9 @@ export class InsurerApiService {
     if (params.insuranceCompanyId) {
       paramsBuilder = paramsBuilder.set('insuranceCompanyId', params.insuranceCompanyId);
     }
+    if (params.providerId) {
+      paramsBuilder = paramsBuilder.set('providerId', params.providerId);
+    }
 
     return this.http.get<PaginatedResponse<Claim>>(`${this.base}/claims`, { params: paramsBuilder });
   }
@@ -150,6 +155,34 @@ export class InsurerApiService {
 
   requestClaimInfo(id: string, body: { reason: string; comments?: string }): Observable<Claim> {
     return this.http.post<Claim>(`${this.base}/claims/${id}/request-info`, body);
+  }
+
+  confirmPayClaim(id: string): Observable<Claim> {
+    return this.http.post<Claim>(`${this.base}/claims/${id}/confirm-pay`, { confirm: true });
+  }
+
+  returnClaimToOfficer(id: string, comment: string): Observable<Claim> {
+    return this.http.post<Claim>(`${this.base}/claims/${id}/return-to-officer`, { comment });
+  }
+
+  getBatchPayProviders(insuranceCompanyId?: string): Observable<{ id: string; name: string }[]> {
+    let params = new HttpParams();
+    if (insuranceCompanyId) {
+      params = params.set('insuranceCompanyId', insuranceCompanyId);
+    }
+    return this.http.get<{ id: string; name: string }[]>(`${this.base}/claims/batch-pay-providers`, { params });
+  }
+
+  batchPayPreview(claimIds: string[]): Observable<ClaimBatchPayPreview> {
+    let params = new HttpParams();
+    for (const id of claimIds) {
+      params = params.append('claimIds', id);
+    }
+    return this.http.get<ClaimBatchPayPreview>(`${this.base}/claims/batch-pay-preview`, { params });
+  }
+
+  batchPayClaims(claimIds: string[]): Observable<{ paidCount: number }> {
+    return this.http.post<{ paidCount: number }>(`${this.base}/claims/batch-pay`, { claimIds });
   }
 
   processPayment(paymentId: string): Observable<unknown> {

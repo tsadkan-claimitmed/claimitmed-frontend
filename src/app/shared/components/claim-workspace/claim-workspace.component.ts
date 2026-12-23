@@ -31,7 +31,10 @@ export class ClaimWorkspaceComponent {
   @Input() visitLink: string | null = null;
   @Input() preauthBasePath: string | null = null;
   @Input() canAdjudicate = false;
+  @Input() canPay = false;
+  @Input() canReturnToOfficer = false;
   @Input() canResubmit = false;
+  @Input() canAppeal = false;
   @Input() canRetryPayment = false;
   @Input() showReviewerExtras = false;
   @Input() showFraud = false;
@@ -44,10 +47,13 @@ export class ClaimWorkspaceComponent {
     'image/png,image/jpeg,image/webp,image/gif,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv';
 
   @Output() approve = new EventEmitter<void>();
+  @Output() confirmPay = new EventEmitter<void>();
+  @Output() returnToOfficer = new EventEmitter<string>();
   @Output() retryPayment = new EventEmitter<void>();
   @Output() rejectClaim = new EventEmitter<{ reason: string; comments?: string }>();
   @Output() requestInfo = new EventEmitter<{ reason: string; comments?: string }>();
   @Output() resubmit = new EventEmitter<void>();
+  @Output() appeal = new EventEmitter<string>();
   @Output() filesSelected = new EventEmitter<Event>();
   @Output() removeSelectedFile = new EventEmitter<number>();
   @Output() resubmitCommentsChange = new EventEmitter<string>();
@@ -57,9 +63,12 @@ export class ClaimWorkspaceComponent {
   readonly ClaimStatus = ClaimStatus;
   readonly PreauthLineDecision = PreauthLineDecision;
   showMoreDetails = false;
-  extraPanel: 'fraud' | 'history' | 'timeline' = 'fraud';
-  activeAction: 'reject' | 'request-info' | null = null;
+  extraPanel: 'fraud' | 'history' | 'timeline' = 'history';
+  activeAction: 'reject' | 'request-info' | 'return' | 'appeal' | null = null;
   confirmApprove = false;
+  confirmPayOpen = false;
+  returnComment = '';
+  appealComment = '';
 
   rejectForm = this.fb.group({
     reason: ['', [Validators.required, Validators.minLength(2)]],
@@ -227,6 +236,36 @@ export class ClaimWorkspaceComponent {
 
   infoRequests() {
     return (this.claim.decisions ?? []).filter((decision) => decision.decision === 'NEED_INFO');
+  }
+
+  latestReturnNote(): string | null {
+    const notes = this.claimNotes().filter((note) => note.kind === 'RETURN_TO_OFFICER');
+    return notes[0]?.text ?? null;
+  }
+
+  claimNotes(): Array<{ id: string; source: 'provider' | 'insurance'; text: string; createdAt: string; kind: string }> {
+    const seen = new Set<string>();
+    const notes: Array<{ id: string; source: 'provider' | 'insurance'; text: string; createdAt: string; kind: string }> = [];
+    const push = (source: 'provider' | 'insurance', text: string | null | undefined, createdAt: string, kind: string) => {
+      const value = text?.trim();
+      if (!value || value === 'Claim approved') return;
+      const key = `${source}:${value}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      notes.push({ id: key + createdAt, source, text: value, createdAt, kind });
+    };
+    const providerActions = new Set(['SUBMIT', 'RESUBMIT', 'APPEAL']);
+    for (const entry of [...(this.claim.workflowHistory ?? [])].reverse()) {
+      const source = providerActions.has(entry.action ?? '') ? 'provider' : 'insurance';
+      push(source, entry.comments, entry.createdAt, entry.action || entry.toStatus);
+    }
+    for (const decision of this.claim.decisions ?? []) {
+      const source = decision.decision === 'NEED_INFO' || decision.decision === 'REJECTED' || decision.decision === 'APPROVED'
+        ? 'insurance'
+        : 'insurance';
+      push(source, decision.comments, decision.createdAt, decision.decision || 'NOTE');
+    }
+    return notes;
   }
 
   paymentInProgress(): boolean {
@@ -402,6 +441,41 @@ export class ClaimWorkspaceComponent {
   confirmApproveClaim(): void {
     this.confirmApprove = false;
     this.approve.emit();
+  }
+
+  openPayConfirm(): void {
+    this.confirmPayOpen = true;
+  }
+
+  cancelPay(): void {
+    this.confirmPayOpen = false;
+  }
+
+  submitPay(): void {
+    this.confirmPayOpen = false;
+    this.confirmPay.emit();
+  }
+
+  showReturnForm(): void {
+    this.activeAction = this.activeAction === 'return' ? null : 'return';
+    this.returnComment = '';
+  }
+
+  submitReturn(): void {
+    if (!this.returnComment.trim()) return;
+    this.activeAction = null;
+    this.returnToOfficer.emit(this.returnComment.trim());
+  }
+
+  showAppealForm(): void {
+    this.activeAction = this.activeAction === 'appeal' ? null : 'appeal';
+    this.appealComment = '';
+  }
+
+  submitAppeal(): void {
+    if (!this.appealComment.trim()) return;
+    this.activeAction = null;
+    this.appeal.emit(this.appealComment.trim());
   }
 
   submitReject(): void {

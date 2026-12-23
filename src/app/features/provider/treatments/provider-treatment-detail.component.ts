@@ -6,6 +6,7 @@ import { DomSanitizer, SafeResourceUrl, SafeUrl } from '@angular/platform-browse
 import { ConfigService } from '../../../core/services/config.service';
 import { ProviderApiService } from '../../../core/services/provider-api.service';
 import {
+  CareSettingType,
   CostEstimation,
   CoverageLineStatus,
   Diagnosis,
@@ -15,6 +16,7 @@ import {
   TreatmentDiagnosis,
   TreatmentDocument,
   TreatmentItem,
+  MedicalService,
 } from '../../../core/models';
 import {
   ClaimAmountScope,
@@ -79,8 +81,11 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     medicalServiceId: ['', Validators.required],
     serviceDate: [this.todayDate()],
     quantity: [1, [Validators.required, Validators.min(1)]],
+    durationDays: [null as number | null],
     unitPrice: [0, [Validators.required, Validators.min(0.01)]],
   });
+  selectedCatalogService: MedicalService | null = null;
+  unitPriceLocked = false;
   diagnosisDate = this.todayDate();
 
   feeLoading = false;
@@ -89,6 +94,15 @@ export class ProviderTreatmentDetailComponent implements OnInit {
   pendingRemoveDiagnosis: TreatmentDiagnosis | null = null;
   pendingRemoveDocument: TreatmentDocument | null = null;
   extraPanel: 'timeline' = 'timeline';
+  careSettingTypes: CareSettingType[] = [];
+  readonly documentSlots: { type: DocumentType; label: string; hint: string; required: boolean }[] = [
+    { type: DocumentType.MEDICAL_CERTIFICATE, label: 'Medical certificate', hint: 'Required', required: true },
+    { type: DocumentType.PRESCRIPTION, label: 'Prescription', hint: 'Optional', required: false },
+    { type: DocumentType.INVOICE, label: 'Invoice', hint: 'Required', required: true },
+    { type: DocumentType.RECEIPT, label: 'Receipt', hint: 'Required', required: true },
+    { type: DocumentType.SUPPORTING, label: 'Other documents', hint: 'Optional', required: false },
+  ];
+  careTypeSelectKey = 0;
   showMoreDetails = false;
   showEstimateBreakdown = false;
   showCalcSteps = false;
@@ -96,6 +110,8 @@ export class ProviderTreatmentDetailComponent implements OnInit {
   showSkipClaimConfirm = false;
   showSendClaimConfirm = false;
   showCancelVisit = false;
+  showCareTypeConfirm = false;
+  pendingCareSettingTypeId: string | null = null;
   cancelReason = '';
   cancelAcknowledged = false;
   @ViewChild('varianceReason') varianceReason?: ElementRef<HTMLTextAreaElement>;
@@ -132,6 +148,11 @@ export class ProviderTreatmentDetailComponent implements OnInit {
       return;
     }
     this.loadTreatment(id);
+    this.api.listCareSettingTypes().subscribe({
+      next: (types) => {
+        this.careSettingTypes = types.filter((type) => type.active).sort((a, b) => a.sortOrder - b.sortOrder);
+      },
+    });
   }
 
   get isOpen(): boolean {
@@ -420,9 +441,14 @@ export class ProviderTreatmentDetailComponent implements OnInit {
   }
 
   canRequestPreauth(): boolean {
-    return this.isPreauthDraft()
+    const draft =
+      this.treatment?.preauthStatus === PreauthStatus.DRAFT
+      || this.treatment?.preauthStatus === PreauthStatus.NOT_REQUIRED;
+    const visitHold = !this.isPreauthRequest() && this.careTypeRequiresPreauth() && draft;
+    return this.isOpen
       && this.hasTreatingPhysician()
-      && Boolean(this.treatment?.items?.length);
+      && Boolean(this.treatment?.items?.length)
+      && (this.isPreauthDraft() || visitHold);
   }
 
   canAddServices(): boolean {
@@ -445,9 +471,7 @@ export class ProviderTreatmentDetailComponent implements OnInit {
   }
 
   canRespondPreauthInfo(): boolean {
-    return this.isOpen
-      && this.isPreauthRequest()
-      && this.treatment?.preauthStatus === PreauthStatus.NEED_INFO;
+    return this.isOpen && this.treatment?.preauthStatus === PreauthStatus.NEED_INFO;
   }
 
   onPreauthInfoFiles(event: Event): void {
@@ -562,7 +586,8 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     return Boolean(this.isOpen && this.treatment?.items?.length)
       && !this.isPreauthRequest()
       && this.treatment?.preauthStatus !== PreauthStatus.PENDING
-      && this.treatment?.preauthStatus !== PreauthStatus.DENIED;
+      && this.treatment?.preauthStatus !== PreauthStatus.DENIED
+      && this.requiredDocumentsReady();
   }
 
   canCancel(): boolean {
@@ -586,8 +611,8 @@ export class ProviderTreatmentDetailComponent implements OnInit {
   canAddDiagnosis(): boolean {
     return this.canAddDiagnoses()
       && !this.saving
-      && Boolean(this.selectedDiagnosis)
-      && Boolean(this.diagnosisDate);
+      && Boolean(this.diagnosisDate)
+      && (Boolean(this.selectedDiagnosis) || this.diagnosisQuery.trim().length > 1);
   }
 
   todayDate(): string {
@@ -676,8 +701,25 @@ export class ProviderTreatmentDetailComponent implements OnInit {
 
   selectDiagnosis(diagnosis: Diagnosis): void {
     this.selectedDiagnosis = diagnosis;
-    this.diagnosisQuery = `${diagnosis.icd10Code} — ${diagnosis.description}`;
+    this.diagnosisQuery = this.diagnosisCatalogTitle(diagnosis);
     this.diagnosisOpen = false;
+  }
+
+  diagnosisCatalogTitle(diagnosis: Diagnosis): string {
+    const code = (diagnosis.icd10Code ?? '').trim();
+    if (!code || code.startsWith('LOC-')) return diagnosis.description;
+    return code;
+  }
+
+  diagnosisCatalogSubtitle(diagnosis: Diagnosis): string {
+    const code = (diagnosis.icd10Code ?? '').trim();
+    if (!code || code.startsWith('LOC-')) return '';
+    return diagnosis.description;
+  }
+
+  addDiagnosisFromSearch(event: Event): void {
+    event.preventDefault();
+    this.addDiagnosis();
   }
 
   filteredDiagnoses(): Diagnosis[] {
@@ -687,20 +729,26 @@ export class ProviderTreatmentDetailComponent implements OnInit {
       .filter((diagnosis) => !linked.has(diagnosis.id))
       .filter((diagnosis) => {
         if (!query || this.selectedDiagnosis?.id === diagnosis.id) return true;
-        return diagnosis.icd10Code.toLowerCase().includes(query)
+        return (diagnosis.icd10Code ?? '').toLowerCase().includes(query)
           || diagnosis.description.toLowerCase().includes(query);
       })
       .slice(0, 20);
   }
 
   addDiagnosis(): void {
-    if (!this.treatment || !this.canAddDiagnosis() || !this.selectedDiagnosis) return;
+    if (!this.treatment || !this.canAddDiagnosis()) return;
     this.saving = true;
     this.errorMessage = '';
-    this.api.addTreatmentDiagnosis(this.treatment.id, {
-      diagnosisId: this.selectedDiagnosis.id,
-      diagnosisDate: this.diagnosisDate || this.todayDate(),
-    }).subscribe({
+    const body = this.selectedDiagnosis
+      ? {
+          diagnosisId: this.selectedDiagnosis.id,
+          diagnosisDate: this.diagnosisDate || this.todayDate(),
+        }
+      : {
+          description: this.diagnosisQuery.trim(),
+          diagnosisDate: this.diagnosisDate || this.todayDate(),
+        };
+    this.api.addTreatmentDiagnosis(this.treatment.id, body).subscribe({
       next: () => {
         this.clearDiagnosisSelection();
         this.diagnosisDate = this.todayDate();
@@ -865,6 +913,10 @@ export class ProviderTreatmentDetailComponent implements OnInit {
       this.closeReceipt();
       return;
     }
+    if (this.showCareTypeConfirm) {
+      this.closeCareTypeConfirm();
+      return;
+    }
     if (this.showCancelVisit) {
       this.closeCancelVisit();
       return;
@@ -916,6 +968,23 @@ export class ProviderTreatmentDetailComponent implements OnInit {
 
   onServiceSelected(medicalServiceId: string): void {
     this.populateAgreedFee(medicalServiceId);
+  }
+
+  onCatalogServicePicked(service: MedicalService): void {
+    this.selectedCatalogService = service;
+    if (this.isProcedureService(service)) {
+      this.itemForm.patchValue({ quantity: 1 });
+    }
+  }
+
+  isMedicationService(service: MedicalService | null = this.selectedCatalogService): boolean {
+    const token = `${service?.categoryCode ?? ''} ${service?.categoryName ?? ''} ${service?.category ?? ''}`.toUpperCase();
+    return token.includes('MEDICATION') || token.includes('PRESCRIPTION') || token.includes('PHARMACY');
+  }
+
+  isProcedureService(service: MedicalService | null = this.selectedCatalogService): boolean {
+    const token = `${service?.categoryCode ?? ''} ${service?.categoryName ?? ''} ${service?.category ?? ''}`.toUpperCase();
+    return token.includes('PROCEDURE') || token.includes('SURGERY');
   }
 
   itemLabel(item: TreatmentItem): string {
@@ -984,9 +1053,12 @@ export class ProviderTreatmentDetailComponent implements OnInit {
 
   canAddService(): boolean {
     if (this.saving || this.itemForm.invalid || !this.canAddServices()) return false;
-    const { quantity, unitPrice, medicalServiceId, serviceDate } = this.itemForm.getRawValue();
+    const { quantity, unitPrice, medicalServiceId, serviceDate, durationDays } = this.itemForm.getRawValue();
+    const dateOk = this.isPreauthRequest() || Boolean(serviceDate) || this.isMedicationService();
+    const durationOk = !this.isMedicationService() || (durationDays ?? 0) > 0;
     return Boolean(medicalServiceId)
-      && (this.isPreauthRequest() || Boolean(serviceDate))
+      && dateOk
+      && durationOk
       && (quantity ?? 0) > 0
       && (unitPrice ?? 0) > 0;
   }
@@ -996,7 +1068,6 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     const treatingPhysician = this.visitForm.getRawValue().treatingPhysician?.trim() || '';
     const treatmentReference = this.visitForm.getRawValue().treatmentReference?.trim() || '';
     const nextPhysician = treatingPhysician || undefined;
-    const nextReference = this.isPreauthRequest() ? undefined : (treatmentReference || undefined);
     if (
       (this.treatment.treatingPhysician ?? '') === treatingPhysician
       && (this.isPreauthRequest() || (this.treatment.treatmentReference ?? '') === treatmentReference)
@@ -1005,7 +1076,7 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     }
     this.api.updateTreatment(this.treatment.id, {
       treatingPhysician: nextPhysician,
-      ...(this.isPreauthRequest() ? {} : { treatmentReference: nextReference }),
+      ...(this.isPreauthRequest() ? {} : { treatmentReference }),
     }).subscribe({
       next: (updated) => {
         if (!this.treatment) return;
@@ -1023,25 +1094,32 @@ export class ProviderTreatmentDetailComponent implements OnInit {
 
   addItem(): void {
     if (!this.treatment || !this.canAddService()) return;
-    const { quantity, unitPrice, medicalServiceId, serviceDate } = this.itemForm.getRawValue();
+    const { quantity, unitPrice, medicalServiceId, serviceDate, durationDays } = this.itemForm.getRawValue();
     this.saving = true;
     this.errorMessage = '';
     const treatingPhysician = this.visitForm.getRawValue().treatingPhysician?.trim();
     const addService = () => {
       this.api.addTreatmentItem(this.treatment!.id, {
         medicalServiceId: medicalServiceId!,
-        quantity: quantity!,
+        quantity: this.isProcedureService() ? 1 : quantity!,
         unitPrice: unitPrice!,
-        totalPrice: quantity! * unitPrice!,
-        ...(this.isPreauthRequest() ? {} : { serviceDate: serviceDate || this.todayDate() }),
+        totalPrice: (this.isProcedureService() ? 1 : quantity!) * unitPrice!,
+        ...(this.isPreauthRequest() && !this.isProcedureService()
+          ? {}
+          : { serviceDate: serviceDate || this.todayDate() }),
+        ...(this.isMedicationService() && durationDays ? { durationDays } : {}),
       }).subscribe({
         next: () => {
           this.loadTreatment(this.treatment!.id, false);
           this.itemForm.reset({
             quantity: 1,
             unitPrice: 0,
+            durationDays: null,
             serviceDate: this.todayDate(),
           });
+          this.selectedCatalogService = null;
+          this.unitPriceLocked = false;
+          this.itemForm.controls.unitPrice.enable();
           this.selectedServiceRequiresPreauth = false;
         },
         error: (err) => {
@@ -1063,20 +1141,156 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     addService();
   }
 
-  onFilesSelected(event: Event): void {
+  onFilesSelected(event: Event, documentType: DocumentType): void {
     const input = event.target as HTMLInputElement;
     const files = input.files ? Array.from(input.files) : [];
     input.value = '';
     if (!this.treatment || files.length === 0) return;
     this.saving = true;
     this.errorMessage = '';
-    this.api.uploadTreatmentDocuments(this.treatment.id, files).subscribe({
+    this.api.uploadTreatmentDocuments(this.treatment.id, files, documentType).subscribe({
       next: () => {
         this.successMessage = files.length === 1 ? 'File attached.' : `${files.length} files attached.`;
         this.loadTreatment(this.treatment!.id, false);
       },
       error: (err) => {
         this.errorMessage = err.userMessage ?? 'Unable to attach files.';
+        this.saving = false;
+      },
+    });
+  }
+
+  documentsForSlot(type: DocumentType): TreatmentDocument[] {
+    return (this.treatment?.documents ?? []).filter((document) => {
+      if (type === DocumentType.MEDICAL_CERTIFICATE) {
+        return document.documentType === DocumentType.MEDICAL_CERTIFICATE
+          || document.documentType === DocumentType.MEDICAL_REPORT;
+      }
+      return document.documentType === type;
+    });
+  }
+
+  requiredDocumentsReady(): boolean {
+    return this.documentSlots
+      .filter((slot) => slot.required)
+      .every((slot) => this.documentsForSlot(slot.type).length > 0);
+  }
+
+  missingDocumentLabels(): string[] {
+    return this.documentSlots
+      .filter((slot) => slot.required && this.documentsForSlot(slot.type).length === 0)
+      .map((slot) => slot.label);
+  }
+
+  formatEtb(value: number | string | null | undefined): string {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return '—';
+    return `ETB ${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  careSettingName(): string {
+    const id = this.treatment?.careSettingTypeId;
+    return this.careSettingTypes.find((careType) => careType.id === id)?.name || '—';
+  }
+
+  patientNumber(): string {
+    const fromForm = this.visitForm.getRawValue().treatmentReference?.trim();
+    if (fromForm) return fromForm;
+    return this.treatment?.treatmentReference?.trim() || '';
+  }
+
+  copayPercent(): number {
+    const raw = this.estimation?.memberSharePercent ?? null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  limitModelLabel(): string {
+    const model = this.estimation?.coverageLimitModel ?? this.treatment?.policy.coverageLimitModel;
+    if (model === 'POLICY_WALLET') return 'Policy wallet';
+    return 'Per benefit';
+  }
+
+  diagnosisTitle(diagnosis: TreatmentDiagnosis): string {
+    return this.diagnosisName(diagnosis);
+  }
+
+  diagnosisName(diagnosis: TreatmentDiagnosis): string {
+    return diagnosis.description?.trim() || 'Diagnosis';
+  }
+
+  diagnosisCode(diagnosis: TreatmentDiagnosis): string {
+    const code = (diagnosis.icd10Code ?? '').trim();
+    if (!code || code.startsWith('LOC-')) return '';
+    return code;
+  }
+
+  careTypeRequiresPreauth(careSettingTypeId?: string | null): boolean {
+    const typeId = careSettingTypeId ?? this.treatment?.careSettingTypeId;
+    if (!typeId) return false;
+    return (this.treatment?.policy.careSettingConfigs ?? []).some(
+      (row) => row.careSettingTypeId === typeId && row.requiresPreauthorization === true,
+    );
+  }
+
+  careTypeName(careSettingTypeId?: string | null): string {
+    const typeId = careSettingTypeId ?? this.treatment?.careSettingTypeId;
+    return this.careSettingTypes.find((careType) => careType.id === typeId)?.name || 'this care type';
+  }
+
+  preauthApprovedForClaim(): boolean {
+    return this.treatment?.preauthStatus === PreauthStatus.APPROVED
+      || this.treatment?.preauthStatus === PreauthStatus.PARTIALLY_APPROVED;
+  }
+
+  claimBlockedPendingPreauth(): boolean {
+    return !this.isPreauthRequest()
+      && this.careTypeRequiresPreauth()
+      && !this.preauthApprovedForClaim();
+  }
+
+  pendingCareTypeRequiresPreauth(): boolean {
+    return this.careTypeRequiresPreauth(this.pendingCareSettingTypeId);
+  }
+
+  promptCareSettingChange(careSettingTypeId: string): void {
+    if (!this.treatment || !this.isOpen || careSettingTypeId === this.treatment.careSettingTypeId) return;
+    this.pendingCareSettingTypeId = careSettingTypeId;
+    this.showCareTypeConfirm = true;
+  }
+
+  closeCareTypeConfirm(): void {
+    this.showCareTypeConfirm = false;
+    this.pendingCareSettingTypeId = null;
+    this.careTypeSelectKey += 1;
+  }
+
+  careTypeSelectValue(): string {
+    return this.treatment?.careSettingTypeId ?? '';
+  }
+
+  confirmCareSettingChange(): void {
+    const careSettingTypeId = this.pendingCareSettingTypeId;
+    if (!this.treatment || !careSettingTypeId) {
+      this.closeCareTypeConfirm();
+      return;
+    }
+    this.showCareTypeConfirm = false;
+    this.saving = true;
+    this.errorMessage = '';
+    this.api.updateTreatment(this.treatment.id, { careSettingTypeId }).subscribe({
+      next: () => {
+        this.pendingCareSettingTypeId = null;
+        this.careTypeSelectKey += 1;
+        this.successMessage = this.careTypeRequiresPreauth(careSettingTypeId)
+          ? `${this.careTypeName(careSettingTypeId)} requires preauthorization. You cannot submit a claim until it is approved.`
+          : 'Care type updated.';
+        this.loadTreatment(this.treatment!.id, false);
+      },
+      error: (err) => {
+        this.pendingCareSettingTypeId = null;
+        this.careTypeSelectKey += 1;
+        this.errorMessage = err.userMessage ?? 'Unable to change care type.';
         this.saving = false;
       },
     });
@@ -1323,7 +1537,7 @@ export class ProviderTreatmentDetailComponent implements OnInit {
   }
 
   promptSendClaim(): void {
-    if (this.saving || !this.settlementValid()) return;
+    if (this.saving || !this.settlementValid() || this.claimBlockedPendingPreauth()) return;
     this.showSendClaimConfirm = true;
   }
 
@@ -1416,6 +1630,7 @@ export class ProviderTreatmentDetailComponent implements OnInit {
 
   completeTreatment(skipClaim = false): void {
     if (!this.treatment) return;
+    if (!skipClaim && this.claimBlockedPendingPreauth()) return;
     if (!skipClaim && !this.settlementValid()) return;
     this.saving = true;
     this.errorMessage = '';
@@ -1485,7 +1700,6 @@ export class ProviderTreatmentDetailComponent implements OnInit {
         }
         if (this.canAddDiagnoses()) {
           this.ensureDiagnosisCatalog();
-          this.ensurePreviousDiagnoses();
         }
       },
       error: () => {
@@ -1552,6 +1766,8 @@ export class ProviderTreatmentDetailComponent implements OnInit {
       estimatedMemberAmount: this.lineAmount(estimation.estimatedMemberAmount),
       remainingCoverageBefore: this.lineAmount(estimation.remainingCoverageBefore),
       remainingCoverageAfter: this.lineAmount(estimation.remainingCoverageAfter),
+      coverageLimitModel: estimation.coverageLimitModel,
+      memberSharePercent: estimation.memberSharePercent,
       pools: estimation.pools ?? [],
       lines,
     };
@@ -1566,7 +1782,12 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     this.api.getServiceFee(memberId, medicalServiceId, this.treatment?.careSettingTypeId).subscribe({
       next: (fee) => {
         if (fee.agreedRate != null) {
+          this.unitPriceLocked = true;
           this.itemForm.patchValue({ unitPrice: Number(fee.agreedRate) });
+          this.itemForm.controls.unitPrice.disable();
+        } else {
+          this.unitPriceLocked = false;
+          this.itemForm.controls.unitPrice.enable();
         }
         this.selectedServiceRequiresPreauth = fee.requiresPreauth;
         this.feeLoading = false;

@@ -6,6 +6,7 @@ import { ConfigService } from '../../../core/services/config.service';
 import { EmployerApiService } from '../../../core/services/employer-api.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import { EmployerEmployeeDependent, EmployerEmployeeDetail } from '../../../core/models';
+import { SEX_OPTIONS } from '../../../shared/constants/sex-options';
 import { finalize, switchMap } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -58,9 +59,12 @@ export class EmployerEmployeeDetailComponent implements OnInit, OnDestroy {
     lastName: '',
     nationalId: '',
     dateOfBirth: '',
+    sex: '',
     email: '',
     phone: '',
   };
+
+  readonly sexOptions = SEX_OPTIONS;
 
   newDependent = {
     firstName: '',
@@ -68,6 +72,7 @@ export class EmployerEmployeeDetailComponent implements OnInit, OnDestroy {
     relationshipType: 'SPOUSE',
     nationalId: '',
     dateOfBirth: '',
+    sex: '',
   };
 
   editDependent = {
@@ -76,6 +81,7 @@ export class EmployerEmployeeDetailComponent implements OnInit, OnDestroy {
     relationshipType: 'SPOUSE',
     nationalId: '',
     dateOfBirth: '',
+    sex: '',
   };
 
   readonly relationshipOptions = [
@@ -176,6 +182,7 @@ export class EmployerEmployeeDetailComponent implements OnInit, OnDestroy {
       lastName: employee.lastName,
       nationalId: employee.nationalId ?? '',
       dateOfBirth: this.toDateInput(employee.dateOfBirth),
+      sex: employee.sex ?? '',
       email: employee.email ?? '',
       phone: employee.phone ?? '',
     };
@@ -222,6 +229,7 @@ export class EmployerEmployeeDetailComponent implements OnInit, OnDestroy {
       lastName,
       nationalId,
       dateOfBirth,
+      sex: this.editProfile.sex || undefined,
       email,
       phone,
     }).pipe(
@@ -276,6 +284,7 @@ export class EmployerEmployeeDetailComponent implements OnInit, OnDestroy {
         relationshipType: 'SPOUSE',
         nationalId: '',
         dateOfBirth: '',
+        sex: '',
       };
     }
   }
@@ -296,6 +305,7 @@ export class EmployerEmployeeDetailComponent implements OnInit, OnDestroy {
       relationshipType: dependent.relationshipType,
       nationalId: dependent.nationalId ?? '',
       dateOfBirth: dependent.dateOfBirth ?? '',
+      sex: dependent.sex ?? '',
     };
     this.errorMessage = '';
   }
@@ -327,6 +337,7 @@ export class EmployerEmployeeDetailComponent implements OnInit, OnDestroy {
       relationshipType: this.editDependent.relationshipType,
       nationalId,
       dateOfBirth,
+      sex: this.editDependent.sex || undefined,
     }).subscribe({
       next: () => {
         this.savingDependentEdit = false;
@@ -363,6 +374,7 @@ export class EmployerEmployeeDetailComponent implements OnInit, OnDestroy {
       relationshipType: this.newDependent.relationshipType,
       nationalId,
       dateOfBirth,
+      sex: this.newDependent.sex || undefined,
     }).subscribe({
       next: () => {
         this.savingDependent = false;

@@ -3,7 +3,7 @@ import { CommonModule, CurrencyPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfigService } from '../../../core/services/config.service';
 import { ProviderApiService } from '../../../core/services/provider-api.service';
-import { EligibilityCheck, CoveragePool } from '../../../core/models';
+import { EligibilityCheck, EligibilityPolicyOption, CoveragePool } from '../../../core/models';
 
 @Component({
   selector: 'app-provider-eligibility',
@@ -17,7 +17,8 @@ export class ProviderEligibilityComponent {
   private readonly config = inject(ConfigService);
 
   loading = false;
-  eligibility: EligibilityCheck | null = null;
+  eligibility: EligibilityPolicyOption | null = null;
+  policies: EligibilityPolicyOption[] = [];
   coverage: CoveragePool[] = [];
   errorMessage = '';
 
@@ -31,16 +32,15 @@ export class ProviderEligibilityComponent {
     this.loading = true;
     this.errorMessage = '';
     this.eligibility = null;
+    this.policies = [];
     this.coverage = [];
 
     const nationalId = this.form.getRawValue().nationalId!;
     this.api.checkEligibility(nationalId).subscribe({
-      next: (result) => {
-        this.eligibility = result;
-        this.api.getCoverage(result.memberId).subscribe({
-          next: (c) => { this.coverage = c; this.loading = false; },
-          error: () => { this.loading = false; },
-        });
+      next: (result: EligibilityCheck) => {
+        this.policies = result.policies?.length ? result.policies : [result];
+        this.selectPolicy(this.policies.find((option) => option.eligible) ?? this.policies[0]);
+        this.loading = false;
       },
       error: (err) => {
         this.loading = false;
@@ -49,14 +49,27 @@ export class ProviderEligibilityComponent {
     });
   }
 
+  selectPolicy(option: EligibilityPolicyOption): void {
+    this.eligibility = option;
+    this.coverage = option.coverage ?? [];
+  }
+
+  memberName(): string {
+    const person = this.eligibility ?? this.policies[0];
+    if (!person) return '';
+    return `${person.firstName} ${person.lastName}`.trim();
+  }
+
   memberPhotoUrl(): string | null {
-    return this.config.resolveAssetUrl(this.eligibility?.photoUrl);
+    const person = this.eligibility ?? this.policies[0];
+    return this.config.resolveAssetUrl(person?.photoUrl);
   }
 
   memberInitials(): string {
-    if (!this.eligibility) return '';
-    const first = this.eligibility.firstName?.charAt(0) ?? '';
-    const last = this.eligibility.lastName?.charAt(0) ?? '';
+    const person = this.eligibility ?? this.policies[0];
+    if (!person) return '';
+    const first = person.firstName?.charAt(0) ?? '';
+    const last = person.lastName?.charAt(0) ?? '';
     return `${first}${last}`.toUpperCase() || '—';
   }
 

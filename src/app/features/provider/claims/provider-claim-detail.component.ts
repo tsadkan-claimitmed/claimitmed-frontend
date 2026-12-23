@@ -24,6 +24,7 @@ import { ClaimWorkspaceComponent } from '../../../shared/components/claim-worksp
         [visitLink]="'/portal/provider/treatments/' + claim.treatmentCaseId"
         preauthBasePath="/portal/provider/preauth"
         [canResubmit]="claim.status === ClaimStatus.NEED_INFO"
+        [canAppeal]="claim.status === ClaimStatus.REJECTED || claim.status === ClaimStatus.NEED_INFO"
         [actionLoading]="resubmitting"
         [errorMessage]="errorMessage"
         [successMessage]="successMessage"
@@ -33,6 +34,7 @@ import { ClaimWorkspaceComponent } from '../../../shared/components/claim-worksp
         (removeSelectedFile)="removeSelectedFile($event)"
         (resubmitCommentsChange)="resubmitComments = $event"
         (resubmit)="resubmitClaim()"
+        (appeal)="appealClaim($event)"
       />
     }
   `,
@@ -82,6 +84,25 @@ export class ProviderClaimDetailComponent implements OnInit {
 
   removeSelectedFile(index: number): void {
     this.selectedFiles = this.selectedFiles.filter((_, i) => i !== index);
+  }
+
+  appealClaim(comment: string): void {
+    if (!this.claim || this.resubmitting) return;
+    const claimId = this.claim.id;
+    this.resubmitting = true;
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.api.appealClaim(claimId, { comment }).subscribe({
+      next: () => {
+        this.successMessage = 'Appeal sent.';
+        this.loadClaim(claimId);
+        this.resubmitting = false;
+      },
+      error: (err) => {
+        this.resubmitting = false;
+        this.errorMessage = err.userMessage ?? 'Failed to send appeal.';
+      },
+    });
   }
 
   resubmitClaim(): void {

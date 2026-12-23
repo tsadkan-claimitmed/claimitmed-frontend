@@ -28,7 +28,7 @@
       id="treatment-search"
       type="search"
       class="search-input"
-      placeholder="Search by member name or reference..."
+      placeholder="Search by member name or patient number..."
       [ngModel]="searchQuery"
       (ngModelChange)="onSearchInput($event)"
     />
@@ -54,7 +54,7 @@
         <thead>
           <tr>
             <th class="sortable" (click)="toggleSort('memberLastName')">Member{{ sortIndicator('memberLastName') }}</th>
-            <th class="sortable" (click)="toggleSort('treatmentReference')">Reference{{ sortIndicator('treatmentReference') }}</th>
+            <th class="sortable" (click)="toggleSort('treatmentReference')">Patient number{{ sortIndicator('treatmentReference') }}</th>
             <th class="sortable" (click)="toggleSort('treatingPhysician')">Physician{{ sortIndicator('treatingPhysician') }}</th>
             <th class="sortable" (click)="toggleSort('treatmentDate')">Date{{ sortIndicator('treatmentDate') }}</th>
             <th class="sortable" (click)="toggleSort('status')">Status{{ sortIndicator('status') }}</th>

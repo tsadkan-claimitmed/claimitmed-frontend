@@ -62,12 +62,26 @@
                         />
                         <span>
                           <strong>{{ service.serviceName }}</strong>
-                          <span class="service-meta">
-                            {{ service.serviceCode }}
+                          @if (isPrescription(service)) {
+                            <dl class="rx-meta">
+                              @for (row of prescriptionRows(service); track row.label) {
+                                <div class="rx-row">
+                                  <dt>{{ row.label }}</dt>
+                                  <dd>{{ row.value }}</dd>
+                                </div>
+                              }
+                            </dl>
                             @if (service.benefitName) {
-                              · {{ service.benefitName }}
+                              <span class="service-meta">{{ service.benefitName }}</span>
                             }
-                          </span>
+                          } @else {
+                            <span class="service-meta">
+                              {{ service.serviceCode }}
+                              @if (service.benefitName) {
+                                · {{ service.benefitName }}
+                              }
+                            </span>
+                          }
                         </span>
                       </label>
                     </li>

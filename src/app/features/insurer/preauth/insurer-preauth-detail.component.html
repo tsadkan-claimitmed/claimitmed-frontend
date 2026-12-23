@@ -77,7 +77,7 @@
               <span class="claim-ref-go">View claim</span>
             </a>
           }
-          @if (isPending()) {
+          @if (canActOnPending()) {
             <button type="button" class="hero-cta" (click)="openApproveDialog()" [disabled]="acting">Approve all</button>
             <button type="button" class="btn-secondary" (click)="openNeedInfoDialog()" [disabled]="acting">Need info</button>
             <button type="button" class="btn-danger" (click)="denyAllLines()" [disabled]="acting">Deny all</button>
@@ -216,7 +216,7 @@
                     <th>Qty</th>
                     <th>Total</th>
                     <th>Preauth</th>
-                    @if (isPending()) { <th>Decision</th> }
+                    @if (canActOnPending()) { <th>Decision</th> }
                   </tr>
                 </thead>
                 <tbody>
@@ -247,7 +247,7 @@
                           —
                         }
                       </td>
-                      @if (isPending()) {
+                      @if (canActOnPending()) {
                         <td>
                           @if (item.requiresPreauth) {
                             <div class="line-decision">
@@ -450,7 +450,7 @@
               <strong>{{ detail.decisionSummary.preauthServicesCount }}</strong>
             </div>
           </div>
-          @if (isPending()) {
+          @if (canActOnPending()) {
             <button
               type="button"
               class="btn-primary calc-complete"

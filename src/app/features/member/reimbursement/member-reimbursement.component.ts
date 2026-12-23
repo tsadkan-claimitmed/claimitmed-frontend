@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { Router, RouterModule } from '@angular/router';
 import { MemberApiService } from '../../../core/services/member-api.service';
 import { MemberCoveredService } from '../../../core/models';
+import { isPrescriptionService, prescriptionDetails, prescriptionSearchText } from '../../../shared/utils/prescription-service';
 
 @Component({
   selector: 'app-member-reimbursement',
@@ -39,6 +40,14 @@ export class MemberReimbursementComponent implements OnInit {
 
   serviceKey(service: MemberCoveredService): string {
     return service.medicalServiceId ?? service.id;
+  }
+
+  isPrescription(service: MemberCoveredService): boolean {
+    return isPrescriptionService(service);
+  }
+
+  prescriptionRows(service: MemberCoveredService): { label: string; value: string }[] {
+    return prescriptionDetails(service);
   }
 
   ngOnInit(): void {
@@ -77,8 +86,7 @@ export class MemberReimbursementComponent implements OnInit {
     }
     return this.services.filter((service) => {
       const haystack = [
-        service.serviceName,
-        service.serviceCode,
+        prescriptionSearchText(service),
         service.benefitName,
         service.benefitCode,
       ]

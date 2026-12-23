@@ -17,6 +17,7 @@
 }
 
 <div class="crud-layout">
+  <ng-content select="[list-sidebar]"></ng-content>
   <section class="crud-list card">
     @if (!loading) {
       <div class="list-toolbar">
@@ -148,6 +149,15 @@
                         {{ isItemActive(item) ? 'Deactivate' : 'Activate' }}
                       </button>
                     }
+                    @if (enableDelete) {
+                      <button
+                        type="button"
+                        class="status-btn status-btn-danger"
+                        (click)="requestDelete(item, $event)"
+                      >
+                        Remove
+                      </button>
+                    }
                   </div>
                 </td>
               </tr>
@@ -231,17 +241,24 @@
             </div>
           }
         </dl>
-        @if (enableStatusToggle) {
+        @if (enableStatusToggle || enableDelete) {
           <div class="form-actions">
-            <button
-              type="button"
-              class="status-btn"
-              [class.status-btn-danger]="selectedItem['status'] === activeStatusValue"
-              [class.status-btn-success]="selectedItem['status'] !== activeStatusValue"
-              (click)="requestStatusToggle(selectedItem)"
-            >
-              {{ selectedItem['status'] === activeStatusValue ? 'Deactivate' : 'Activate' }}
-            </button>
+            @if (enableStatusToggle) {
+              <button
+                type="button"
+                class="status-btn"
+                [class.status-btn-danger]="selectedItem['status'] === activeStatusValue"
+                [class.status-btn-success]="selectedItem['status'] !== activeStatusValue"
+                (click)="requestStatusToggle(selectedItem)"
+              >
+                {{ selectedItem['status'] === activeStatusValue ? 'Deactivate' : 'Activate' }}
+              </button>
+            }
+            @if (enableDelete) {
+              <button type="button" class="status-btn status-btn-danger" (click)="requestDelete(selectedItem)">
+                Remove
+              </button>
+            }
           </div>
         }
       }
@@ -311,7 +328,7 @@
                   <small class="field-hint">Cannot be changed after creation</small>
                 }
                 @if (form.get(field.key)?.touched && form.get(field.key)?.invalid) {
-                  <div class="form-error">Required</div>
+                  <div class="form-error">{{ fieldError(field) }}</div>
                 }
               </div>
             }
@@ -371,7 +388,7 @@
         <strong>{{ itemDisplayName(pendingStatusItem) }}</strong>.
       </p>
       @if (isPendingStatusActive()) {
-        <p class="confirm-warning">Deactivated organizations may lose access to portal features.</p>
+        <p class="confirm-warning">Deactivated items are hidden from new check-in and catalog use.</p>
       }
     </div>
     <div class="confirm-dialog-actions">
@@ -385,6 +402,23 @@
       >
         {{ isPendingStatusActive() ? 'Confirm Deactivate' : 'Confirm Activate' }}
       </button>
+    </div>
+  </div>
+}
+
+@if (confirmDelete && pendingDeleteItem) {
+  <div class="confirm-backdrop" (click)="cancelDeleteConfirm()" aria-hidden="true"></div>
+  <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-delete-title">
+    <div class="confirm-dialog-header">
+      <h3 id="confirm-delete-title">Remove {{ singularTitle.toLowerCase() }}?</h3>
+    </div>
+    <div class="confirm-dialog-body">
+      <p>You are about to remove <strong>{{ itemDisplayName(pendingDeleteItem) }}</strong>.</p>
+      <p class="confirm-warning">This cannot be undone. If it is already in use, deactivate it instead.</p>
+    </div>
+    <div class="confirm-dialog-actions">
+      <button type="button" class="crud-btn crud-btn-secondary" (click)="cancelDeleteConfirm()">Cancel</button>
+      <button type="button" class="crud-btn crud-btn-danger" (click)="confirmDeleteItem()">Confirm Remove</button>
     </div>
   </div>
 }

@@ -1,0 +1,157 @@
+<div class="page-header prices-header">
+  <div>
+    <a [routerLink]="['/portal/admin/insurers', insurer?.id]" class="back-link">← {{ insurer?.name || 'Insurer' }}</a>
+    <h1>Agreed services</h1>
+    <p class="subtitle">
+      Configure network prices for {{ insurer?.name || 'this insurer' }}.
+      Claims use these rates when a provider is in network.
+    </p>
+  </div>
+  <button type="button" class="btn-primary" (click)="openCreate()" [disabled]="!insurer">Add agreed price</button>
+</div>
+
+@if (errorMessage && !editorOpen) {
+  <div class="alert alert-error">{{ errorMessage }}</div>
+}
+
+<div class="card toolbar">
+  <label class="field-label" for="agreed-search">Search</label>
+  <input
+    id="agreed-search"
+    class="search-input"
+    type="search"
+    placeholder="Service or provider"
+    [ngModel]="searchQuery"
+    (ngModelChange)="onSearchChange($event)"
+  />
+  <label class="field-label" for="agreed-provider">Provider</label>
+  <select id="agreed-provider" class="filter-select" [ngModel]="filterProviderId" (ngModelChange)="onProviderFilterChange($event)">
+    <option value="">All providers</option>
+    @for (provider of providerOptions; track provider.id) {
+      <option [value]="provider.id">{{ provider.label }}</option>
+    }
+  </select>
+  <span class="result-count">{{ filteredFees.length }} {{ filteredFees.length === 1 ? 'price' : 'prices' }}</span>
+</div>
+
+@if (loading) {
+  <app-loading-spinner message="Loading agreed prices..." />
+} @else if (!pagedFees.length) {
+  <app-empty-state
+    icon="💰"
+    title="No agreed prices yet"
+    message="Add a provider service price to lock the rate used on claims."
+  />
+} @else {
+  <div class="card">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Service</th>
+            <th>Provider</th>
+            <th>Agreed price</th>
+            <th>Effective</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (fee of pagedFees; track fee.id) {
+            <tr>
+              <td>
+                <strong>{{ fee.serviceName || fee.serviceCode }}</strong>
+                <div class="muted">{{ fee.serviceCode }}</div>
+              </td>
+              <td>{{ fee.providerName || fee.providerCode }}</td>
+              <td>{{ fee.agreedRate | currency:'ETB':'symbol-narrow':'1.2-2' }}</td>
+              <td>{{ fee.effectiveDate ? (fee.effectiveDate | date:'mediumDate') : '—' }}</td>
+              <td>
+                <button type="button" class="btn-secondary btn-sm" (click)="openEdit(fee)">Configure</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination-bar">
+      <span>Page {{ page }} of {{ totalPages }}</span>
+      <div>
+        <button type="button" class="btn-secondary btn-sm" (click)="goToPage(page - 1)" [disabled]="page <= 1">Previous</button>
+        <button type="button" class="btn-secondary btn-sm" (click)="goToPage(page + 1)" [disabled]="page >= totalPages">Next</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (editorOpen) {
+  <div class="editor-backdrop" (click)="closeEditor()" aria-hidden="true"></div>
+  <div class="editor-dialog" role="dialog" aria-modal="true" [attr.aria-labelledby]="'agreed-price-title'">
+    <div class="editor-header">
+      <div>
+        <p class="kicker">{{ insurer?.name }}</p>
+        <h2 id="agreed-price-title">{{ editorOpen === 'edit' ? 'Configure price' : 'Add agreed price' }}</h2>
+      </div>
+      <button type="button" class="icon-btn icon-btn-close" title="Close" aria-label="Close" (click)="closeEditor()">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+          <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    @if (errorMessage) {
+      <div class="alert alert-error">{{ errorMessage }}</div>
+    }
+    <form [formGroup]="form" (ngSubmit)="save()" class="editor-body" novalidate>
+      <div class="form-group">
+        <label class="field-label" for="fee-provider">Provider</label>
+        <app-option-search-select
+          inputId="fee-provider"
+          formControlName="providerId"
+          placeholder="Search provider by name or code"
+          emptyMessage="No providers found. Add providers on the insurer page first."
+          [options]="providerOptions"
+        />
+        @if (invalid('providerId')) {
+          <div class="form-error">Provider is required.</div>
+        }
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="fee-service">Service</label>
+        @if (editorOpen === 'edit') {
+          <p class="selected-service">{{ editingFee?.serviceName || editingFee?.serviceCode }}</p>
+        } @else {
+          <app-service-search-select
+            inputId="fee-service"
+            formControlName="medicalServiceId"
+            placeholder="Search service by name or code"
+          />
+        }
+        @if (invalid('medicalServiceId')) {
+          <div class="form-error">Service is required.</div>
+        }
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="fee-rate">Agreed price (ETB)</label>
+        <input id="fee-rate" class="form-control" type="number" min="0" step="0.01" formControlName="agreedRate" [class.is-invalid]="invalid('agreedRate')" />
+        @if (invalid('agreedRate')) {
+          <div class="form-error">Enter an agreed price of 0 or more.</div>
+        }
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="fee-date">Effective date</label>
+        <input id="fee-date" class="form-control" type="date" formControlName="effectiveDate" [class.is-invalid]="invalid('effectiveDate')" />
+        @if (invalid('effectiveDate')) {
+          <div class="form-error">Effective date is required.</div>
+        }
+      </div>
+
+      <div class="editor-actions">
+        <button type="submit" class="btn-primary" [disabled]="saving">
+          {{ saving ? 'Saving…' : 'Save price' }}
+        </button>
+      </div>
+    </form>
+  </div>
+}

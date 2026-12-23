@@ -21,6 +21,7 @@ import {
 import { ProviderApiService } from '../../../core/services/provider-api.service';
 import { DebouncedSearchService } from '../../../core/services/debounced-search.service';
 import { MedicalService } from '../../../core/models';
+import { isPrescriptionService, prescriptionDetails } from '../../utils/prescription-service';
 
 @Component({
   selector: 'app-service-search-select',
@@ -42,13 +43,14 @@ export class ServiceSearchSelectComponent implements ControlValueAccessor, OnIni
   private readonly elementRef = inject(ElementRef);
 
   @Input() inputId = 'service-search';
-  @Input() placeholder = 'Search by service name or code...';
+  @Input() placeholder = 'Search by name, code, strength, form, or country...';
   @Input() memberId: string | null = null;
   @Input() requiresPreauthOnly = false;
   @Input() excludePreauthRequired = false;
   @Input() careSettingTypeId: string | null = null;
 
   @Output() serviceSelected = new EventEmitter<string>();
+  @Output() servicePicked = new EventEmitter<MedicalService>();
 
   searchQuery = '';
   results: MedicalService[] = [];
@@ -138,6 +140,7 @@ export class ServiceSearchSelectComponent implements ControlValueAccessor, OnIni
     this.onChange(service.id);
     this.onTouched();
     this.serviceSelected.emit(service.id);
+    this.servicePicked.emit(service);
   }
 
   clearSelection(): void {
@@ -149,7 +152,20 @@ export class ServiceSearchSelectComponent implements ControlValueAccessor, OnIni
   }
 
   serviceLabel(service: MedicalService): string {
-    return `${service.serviceName} (${service.serviceCode})`;
+    if (!this.isMedication(service)) {
+      return `${service.serviceName} (${service.serviceCode})`;
+    }
+    return [service.serviceName, service.strength, service.dosageForm]
+      .filter(Boolean)
+      .join(' · ');
+  }
+
+  prescriptionRows(service: MedicalService): { label: string; value: string }[] {
+    return prescriptionDetails(service);
+  }
+
+  isMedication(service: MedicalService): boolean {
+    return isPrescriptionService(service);
   }
 
   @HostListener('document:click', ['$event'])

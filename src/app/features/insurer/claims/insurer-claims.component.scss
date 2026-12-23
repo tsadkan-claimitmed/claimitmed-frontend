@@ -281,6 +281,105 @@
   gap: $spacing-sm;
 }
 
+.confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 1000;
+}
+
+.confirm-dialog {
+  position: fixed;
+  z-index: 1001;
+  top: 8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(44rem, calc(100vw - 2rem));
+  background: $color-white;
+  border-radius: $radius-lg;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+}
+
+.payslip-dialog {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.payslip-kicker {
+  margin: 0 0 4px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: $font-size-xs;
+  color: $color-primary-700;
+}
+
+.payslip-card {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    repeating-linear-gradient(-45deg, #f8fafc, #f8fafc 8px, #fff 8px, #fff 16px);
+  border: 1px dashed $color-gray-300;
+  margin: $spacing-md $spacing-xl;
+  border-radius: $radius-md;
+}
+
+.payslip-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $spacing-md;
+  margin-bottom: $spacing-md;
+  span {
+    display: block;
+    font-size: $font-size-xs;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: $color-gray-500;
+  }
+}
+
+.payslip-bank {
+  margin-bottom: $spacing-md;
+  span {
+    display: block;
+    font-size: $font-size-xs;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: $color-gray-500;
+  }
+  p { margin: 4px 0 0; }
+}
+
+.payslip-claims {
+  margin: 0 0 $spacing-md;
+  padding-left: 1.1rem;
+}
+
+.payslip-printed-by {
+  margin: 0;
+  font-size: $font-size-sm;
+  color: $color-gray-600;
+}
+
+.confirm-dialog-header,
+.confirm-dialog-body,
+.confirm-dialog-actions {
+  padding: $spacing-lg $spacing-xl;
+}
+
+.confirm-dialog-header {
+  border-bottom: 1px solid $color-gray-200;
+  h3 { margin: 0; }
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-sm;
+  border-top: 1px solid $color-gray-200;
+}
+
+@media print {
+  body * { visibility: hidden; }
+}
+
 @media (max-width: 720px) {
   .result-count {
     margin-left: 0;

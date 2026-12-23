@@ -15,7 +15,19 @@ export enum ClaimStatus {
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED',
   NEED_INFO = 'NEED_INFO',
+  RETURNED_TO_OFFICER = 'RETURNED_TO_OFFICER',
   PAID = 'PAID',
+}
+
+export enum Sex {
+  FEMALE = 'FEMALE',
+  MALE = 'MALE',
+}
+
+export enum EligibleSex {
+  ANY = 'ANY',
+  FEMALE = 'FEMALE',
+  MALE = 'MALE',
 }
 
 export enum ClaimType {
@@ -103,12 +115,17 @@ export enum DocumentType {
   PRESCRIPTION = 'PRESCRIPTION',
   REFERRAL = 'REFERRAL',
   MEDICAL_REPORT = 'MEDICAL_REPORT',
+  MEDICAL_CERTIFICATE = 'MEDICAL_CERTIFICATE',
+  SUPPORTING = 'SUPPORTING',
 }
 
 export enum CoverageScope {
   INDIVIDUAL = 'INDIVIDUAL',
-  FAMILY = 'FAMILY',
+  SPOUSE = 'SPOUSE',
+  CHILD = 'CHILD',
   ALL = 'ALL',
+  /** @deprecated Use SPOUSE, CHILD, or ALL */
+  FAMILY = 'FAMILY',
 }
 
 export enum PolicyNetworkType {

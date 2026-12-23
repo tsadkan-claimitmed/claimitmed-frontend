@@ -7,6 +7,7 @@ import { EmployerApiService } from '../../../core/services/employer-api.service'
 import { DebouncedSearchService } from '../../../core/services/debounced-search.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import { EmployerEmployee, EmployerEmployeeListItem, PolicyListItem } from '../../../core/models';
+import { SEX_OPTIONS } from '../../../shared/constants/sex-options';
 import { finalize, switchMap } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -83,9 +84,12 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
     lastName: '',
     nationalId: '',
     dateOfBirth: '',
+    sex: '',
     email: '',
     phone: '',
   };
+
+  readonly sexOptions = SEX_OPTIONS;
 
   readonly hasPolicyOptions = [
     { value: '', label: 'All employees' },
@@ -104,6 +108,7 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
     this.clearNationalIdLookupTimer();
     this.clearPhotoSelection();
     this.searchHandler.destroy();
+    this.lockPageScroll(false);
   }
 
   get showingFrom(): number {
@@ -192,11 +197,13 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
     if (employee.status === 'TERMINATED') return;
     this.employeeToTerminate = employee;
     this.errorMessage = '';
+    this.syncPageScrollLock();
   }
 
   cancelTerminate(): void {
     if (this.terminating) return;
     this.employeeToTerminate = null;
+    this.syncPageScrollLock();
   }
 
   confirmTerminate(): void {
@@ -209,8 +216,9 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
       next: () => {
         this.terminating = false;
         this.employeeToTerminate = null;
+        this.syncPageScrollLock();
         this.selectedIds.delete(employee.id);
-        this.snackbar.success('Employee terminated. Coverage for the employee and dependents has expired.');
+        this.snackbar.success('Employee terminated from this employer.');
         this.loadEmployees();
       },
       error: (err) => {
@@ -278,10 +286,12 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
   toggleAddForm(): void {
     this.showAddForm = !this.showAddForm;
     if (this.showAddForm) {
+      this.showEnrollPanel = false;
       this.resetAddForm();
     } else {
       this.clearNationalIdLookupTimer();
     }
+    this.syncPageScrollLock();
   }
 
   submitNewEmployee(): void {
@@ -319,6 +329,7 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
       lastName,
       nationalId,
       dateOfBirth,
+      sex: this.newEmployee.sex || undefined,
       email,
       phone,
     }).pipe(
@@ -333,6 +344,7 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
         this.showAddForm = false;
         this.clearPhotoSelection();
         this.resetLookupState();
+        this.syncPageScrollLock();
         this.snackbar.success('Employee added successfully.');
         this.loadEmployees();
       },
@@ -351,14 +363,13 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
         this.newEmployee.firstName = match.firstName || this.newEmployee.firstName;
         this.newEmployee.lastName = match.lastName || this.newEmployee.lastName;
         this.newEmployee.dateOfBirth = this.toDateInput(match.dateOfBirth) || this.newEmployee.dateOfBirth;
+        this.newEmployee.sex = match.sex || this.newEmployee.sex;
         this.newEmployee.email = match.email || this.newEmployee.email;
         this.newEmployee.phone = match.phone || this.newEmployee.phone;
         this.lookupPhotoUrl = match.photoUrl ?? null;
         this.alreadyOnRoster = match.alreadyOnRoster;
         this.existingEmployeeId = match.existingEmployeeId ?? null;
-        this.lookupHint = match.alreadyOnRoster
-          ? 'This person is already on your roster.'
-          : 'Previous details were loaded from an earlier record.';
+        this.lookupHint = match.alreadyOnRoster ? 'This person is already on your roster.' : '';
       },
       error: () => {
         if (requestSeq !== this.lookupRequestSeq) return;
@@ -378,6 +389,7 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
       lastName: '',
       nationalId: '',
       dateOfBirth: '',
+      sex: '',
       email: '',
       phone: '',
     };
@@ -418,13 +430,16 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
 
   openEnrollPanel(): void {
     if (!this.selectedIds.size) return;
+    this.showAddForm = false;
     this.showEnrollPanel = true;
     this.enrollPolicyId = this.filterPolicyId || this.policies[0]?.id || '';
     this.errorMessage = '';
+    this.syncPageScrollLock();
   }
 
   cancelEnrollPanel(): void {
     this.showEnrollPanel = false;
+    this.syncPageScrollLock();
   }
 
   submitBulkEnroll(): void {
@@ -449,6 +464,7 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
       next: (result) => {
         this.enrolling = false;
         this.showEnrollPanel = false;
+        this.syncPageScrollLock();
         this.selectedIds.clear();
         this.snackbar.success(`Enrolled ${result.enrolledCount} employee(s) on the policy.`);
         this.loadEmployees();
@@ -458,6 +474,14 @@ export class EmployerEmployeesComponent implements OnInit, OnDestroy {
         this.enrolling = false;
       },
     });
+  }
+
+  private syncPageScrollLock(): void {
+    this.lockPageScroll(this.showAddForm || this.showEnrollPanel || !!this.employeeToTerminate);
+  }
+
+  private lockPageScroll(locked: boolean): void {
+    document.body.style.overflow = locked ? 'hidden' : '';
   }
 
   private loadEmployees(): void {

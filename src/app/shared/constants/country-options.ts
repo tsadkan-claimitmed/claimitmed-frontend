@@ -1,0 +1,23 @@
+/** ISO country list for medication catalog (not insurer-specific). */
+export const COUNTRY_OPTIONS = [
+  { value: 'ET', label: 'Ethiopia' },
+  { value: 'IN', label: 'India' },
+  { value: 'CN', label: 'China' },
+  { value: 'KE', label: 'Kenya' },
+  { value: 'UG', label: 'Uganda' },
+  { value: 'TZ', label: 'Tanzania' },
+  { value: 'EG', label: 'Egypt' },
+  { value: 'ZA', label: 'South Africa' },
+  { value: 'DE', label: 'Germany' },
+  { value: 'CH', label: 'Switzerland' },
+  { value: 'FR', label: 'France' },
+  { value: 'IT', label: 'Italy' },
+  { value: 'GB', label: 'United Kingdom' },
+  { value: 'US', label: 'United States' },
+  { value: 'BE', label: 'Belgium' },
+  { value: 'NL', label: 'Netherlands' },
+  { value: 'TR', label: 'Türkiye' },
+  { value: 'AE', label: 'United Arab Emirates' },
+  { value: 'SA', label: 'Saudi Arabia' },
+  { value: 'JO', label: 'Jordan' },
+];

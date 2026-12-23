@@ -7,7 +7,7 @@ import { DebouncedSearchService } from '../../../core/services/debounced-search.
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { TreatmentCase } from '../../../core/models';
-import { PreauthStatus, ProviderPreauthTab, TreatmentCaseStatus } from '../../../core/models/enums';
+import { PreauthStatus, ProviderPreauthTab, TreatmentCasePurpose, TreatmentCaseStatus } from '../../../core/models/enums';
 
 interface PreauthTab {
   tab: ProviderPreauthTab;
@@ -130,6 +130,10 @@ export class ProviderPreauthComponent implements OnInit, OnDestroy {
   }
 
   openRequest(treatment: TreatmentCase): void {
+    if (treatment.purpose === TreatmentCasePurpose.VISIT) {
+      void this.router.navigate(['/portal/provider/treatments', treatment.id]);
+      return;
+    }
     void this.router.navigate(['/portal/provider/preauth', treatment.id]);
   }
 
@@ -171,7 +175,7 @@ export class ProviderPreauthComponent implements OnInit, OnDestroy {
     if (this.activeTab === ProviderPreauthTab.CANCELED) {
       return 'Cancelled requests appear here.';
     }
-    return 'New requests stay in Draft until you send them for insurer review.';
+    return 'New requests and visits that need preauthorization stay in Draft until you send them for insurer review.';
   }
 
   loadRequests(): void {

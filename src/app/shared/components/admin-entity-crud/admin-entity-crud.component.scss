@@ -110,6 +110,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: $spacing-lg;
   align-items: start;
+
+  &:has(.crud-list-sidebar) {
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  }
 }
 
 .crud-list {

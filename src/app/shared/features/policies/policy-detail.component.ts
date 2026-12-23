@@ -18,6 +18,7 @@ import { LoadingSpinnerComponent } from '../../components/loading-spinner/loadin
 import { EmptyStateComponent } from '../../components/empty-state/empty-state.component';
 import { StatusBadgeComponent } from '../../components/status-badge/status-badge.component';
 import { formatEnumLabel, formatOrgAddress } from './policy-detail.utils';
+import { isPrescriptionService, prescriptionDetails, prescriptionSearchText } from '../../utils/prescription-service';
 import {
   PolicyPortal,
   PolicyPortalConfig,
@@ -60,7 +61,12 @@ export class PolicyDetailComponent implements OnInit {
   addingCoverage = false;
   errorMessage = '';
   portalConfig!: PolicyPortalConfig;
-  readonly coverageScopes = [CoverageScope.INDIVIDUAL, CoverageScope.FAMILY, CoverageScope.ALL];
+  readonly coverageScopes = [
+    CoverageScope.INDIVIDUAL,
+    CoverageScope.SPOUSE,
+    CoverageScope.CHILD,
+    CoverageScope.ALL,
+  ];
   readonly coverageLimitModels = [CoverageLimitModel.PER_BENEFIT, CoverageLimitModel.POLICY_WALLET];
   readonly policyNetworkTypes = [
     PolicyNetworkType.IN_NETWORK,
@@ -472,6 +478,14 @@ export class PolicyDetailComponent implements OnInit {
     return `${service.serviceName} (${service.serviceCode})`;
   }
 
+  isPrescription(service: MedicalService): boolean {
+    return isPrescriptionService(service);
+  }
+
+  prescriptionRows(service: MedicalService): { label: string; value: string }[] {
+    return prescriptionDetails(service);
+  }
+
   isCoverageInactive(row: PolicyCoverageDetailItem): boolean {
     return row.status === 'INACTIVE';
   }
@@ -688,10 +702,7 @@ export class PolicyDetailComponent implements OnInit {
     return this.medicalServices.filter((service) => {
       if (this.isServiceTaken(service.id)) return false;
       if (!query) return true;
-      return (
-        service.serviceName.toLowerCase().includes(query) ||
-        service.serviceCode.toLowerCase().includes(query)
-      );
+      return prescriptionSearchText(service).includes(query);
     });
   }
 
@@ -795,10 +806,15 @@ export class PolicyDetailComponent implements OnInit {
       return;
     }
     const selected = this.benefits.filter((benefit) => this.selectedBenefitIds.has(benefit.id));
-    const modules: { benefitId: string; annualLimit: number }[] = [];
+    const wallet = this.isWalletPolicy();
+    const modules: { benefitId: string; annualLimit?: number }[] = [];
     let coreTotal = 0;
     let ok = true;
     for (const benefit of selected) {
+      if (wallet) {
+        modules.push({ benefitId: benefit.id });
+        continue;
+      }
       const limit = Number(this.moduleLimits[benefit.id] ?? 0);
       if (!limit || limit <= 0) {
         this.moduleLimitErrors[benefit.id] = 'Annual cap is required and must be greater than zero.';

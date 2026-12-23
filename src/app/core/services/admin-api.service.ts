@@ -6,7 +6,10 @@ import {
   Benefit,
   CareSettingType,
   MedicalService,
+  MedicalServiceCategory,
   Diagnosis,
+  InsurerBankAccount,
+  ProviderServiceFeeRow,
   Insurer,
   InsurerNetworkLink,
   Employer,
@@ -85,11 +88,22 @@ export class AdminApiService {
     return this.http.get<Benefit>(`${this.base}/benefits/${id}`);
   }
 
-  createBenefit(body: { benefitCode: string; name: string; description?: string }): Observable<Benefit> {
+  createBenefit(body: {
+    benefitCode: string;
+    name: string;
+    description?: string;
+    eligibleSex?: string;
+    careTypeIds?: string[];
+  }): Observable<Benefit> {
     return this.http.post<Benefit>(`${this.base}/benefits`, body);
   }
 
-  updateBenefit(id: string, body: { name?: string; description?: string }): Observable<Benefit> {
+  updateBenefit(id: string, body: {
+    name?: string;
+    description?: string;
+    eligibleSex?: string;
+    careTypeIds?: string[];
+  }): Observable<Benefit> {
     return this.http.patch<Benefit>(`${this.base}/benefits/${id}`, body);
   }
 
@@ -113,6 +127,10 @@ export class AdminApiService {
     return this.http.patch<CareSettingType>(`${this.base}/care-setting-types/${id}`, body);
   }
 
+  deleteCareSettingType(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/care-setting-types/${id}`);
+  }
+
   // Medical Services
   getMedicalServices(): Observable<MedicalService[]> {
     return this.http.get<MedicalService[]>(`${this.base}/medical-services`);
@@ -122,12 +140,77 @@ export class AdminApiService {
     return this.http.get<MedicalService>(`${this.base}/medical-services/${id}`);
   }
 
-  createMedicalService(body: { serviceCode: string; serviceName: string; category?: string }): Observable<MedicalService> {
+  getMedicalServiceCategories(): Observable<MedicalServiceCategory[]> {
+    return this.http.get<MedicalServiceCategory[]>(`${this.base}/medical-service-categories`);
+  }
+
+  createMedicalServiceCategory(body: {
+    code: string;
+    name: string;
+    sortOrder?: number;
+    active?: boolean;
+  }): Observable<MedicalServiceCategory> {
+    return this.http.post<MedicalServiceCategory>(`${this.base}/medical-service-categories`, body);
+  }
+
+  updateMedicalServiceCategory(
+    id: string,
+    body: { name?: string; sortOrder?: number; active?: boolean },
+  ): Observable<MedicalServiceCategory> {
+    return this.http.patch<MedicalServiceCategory>(`${this.base}/medical-service-categories/${id}`, body);
+  }
+
+  createMedicalService(body: {
+    serviceCode: string;
+    serviceName: string;
+    category?: string;
+    categoryId?: string;
+    genericName?: string;
+    strength?: string;
+    dosageForm?: string;
+    presentation?: string;
+    countryCode?: string;
+  }): Observable<MedicalService> {
     return this.http.post<MedicalService>(`${this.base}/medical-services`, body);
   }
 
-  updateMedicalService(id: string, body: { serviceName?: string; category?: string }): Observable<MedicalService> {
+  updateMedicalService(id: string, body: {
+    serviceName?: string;
+    category?: string;
+    categoryId?: string;
+    genericName?: string;
+    strength?: string;
+    dosageForm?: string;
+    presentation?: string;
+    countryCode?: string;
+  }): Observable<MedicalService> {
     return this.http.patch<MedicalService>(`${this.base}/medical-services/${id}`, body);
+  }
+
+  getInsurerBankAccounts(insurerId: string): Observable<InsurerBankAccount[]> {
+    return this.http.get<InsurerBankAccount[]>(`${this.base}/insurers/${insurerId}/bank-accounts`);
+  }
+
+  getInsurerProviderFees(insurerId: string): Observable<ProviderServiceFeeRow[]> {
+    return this.http.get<ProviderServiceFeeRow[]>(`${this.base}/insurers/${insurerId}/provider-service-fees`);
+  }
+
+  createProviderServiceFee(body: {
+    insuranceCompanyId: string;
+    providerId: string;
+    medicalServiceId: string;
+    agreedRate: number;
+    effectiveDate?: string;
+    status?: string;
+  }): Observable<ProviderServiceFeeRow> {
+    return this.http.post<ProviderServiceFeeRow>(`${this.base}/provider-service-fees`, body);
+  }
+
+  updateProviderServiceFee(
+    id: string,
+    body: { agreedRate?: number; effectiveDate?: string; status?: string },
+  ): Observable<ProviderServiceFeeRow> {
+    return this.http.patch<ProviderServiceFeeRow>(`${this.base}/provider-service-fees/${id}`, body);
   }
 
   // Diagnoses

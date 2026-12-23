@@ -40,6 +40,34 @@ export class ClaimAttachmentsComponent {
     return attachment.originalFilename || attachment.url.split('/').pop() || 'attachment';
   }
 
+  documentKindLabel(attachment: ClaimAttachment): string {
+    switch (attachment.documentType) {
+      case DocumentType.MEDICAL_CERTIFICATE:
+        return 'Medical certificate';
+      case DocumentType.PRESCRIPTION:
+        return 'Prescription';
+      case DocumentType.INVOICE:
+        return 'Invoice';
+      case DocumentType.RECEIPT:
+        return 'Tax receipt';
+      case DocumentType.MEDICAL_REPORT:
+        return 'Medical report';
+      case DocumentType.DISCHARGE_SUMMARY:
+        return 'Discharge summary';
+      case DocumentType.REFERRAL:
+        return 'Referral';
+      default:
+        return this.isReceipt(attachment) ? 'Tax receipt' : 'Other';
+    }
+  }
+
+  documentKindClass(attachment: ClaimAttachment): string {
+    if (this.isReceipt(attachment) || attachment.documentType === DocumentType.INVOICE) return 'kind-receipt';
+    if (attachment.documentType === DocumentType.PRESCRIPTION) return 'kind-rx';
+    if (attachment.documentType === DocumentType.MEDICAL_CERTIFICATE) return 'kind-cert';
+    return 'kind-other';
+  }
+
   isReceipt(attachment: ClaimAttachment): boolean {
     return attachment.documentType === DocumentType.RECEIPT || attachment.mimeType === 'text/html';
   }

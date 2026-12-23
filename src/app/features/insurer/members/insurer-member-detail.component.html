@@ -73,6 +73,7 @@
         <div><dt>Full Name</dt><dd>{{ memberName() }}</dd></div>
         <div><dt>National ID</dt><dd>{{ detail.member.nationalId || '—' }}</dd></div>
         <div><dt>Date of Birth</dt><dd>{{ detail.member.dateOfBirth ? (detail.member.dateOfBirth | date:'mediumDate') : '—' }}</dd></div>
+        <div><dt>Sex</dt><dd>{{ detail.member.sex || '—' }}</dd></div>
         <div><dt>Enrolled On</dt><dd>{{ detail.member.createdAt ? (detail.member.createdAt | date:'mediumDate') : '—' }}</dd></div>
         <div><dt>Status</dt><dd>{{ detail.member.status }}</dd></div>
       </dl>

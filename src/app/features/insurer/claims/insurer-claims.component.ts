@@ -3,13 +3,14 @@ import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { InsurerApiService } from '../../../core/services/insurer-api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { DebouncedSearchService } from '../../../core/services/debounced-search.service';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { DualRangeSliderComponent } from '../../../shared/components/dual-range-slider/dual-range-slider.component';
-import { Claim, Insurer } from '../../../core/models';
-import { ClaimStatus, PaymentResponsibility } from '../../../core/models/enums';
+import { Claim, ClaimBatchPayPreview, Insurer } from '../../../core/models';
+import { ClaimStatus, PaymentResponsibility, UserType } from '../../../core/models/enums';
 import { claimTypeLabel } from '../../../shared/utils/claim-type-label';
 
 interface ClaimStatusTab {
@@ -39,6 +40,7 @@ type SortDirection = 'asc' | 'desc';
 })
 export class InsurerClaimsComponent implements OnInit, OnDestroy {
   private readonly api = inject(InsurerApiService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly debouncedSearch = inject(DebouncedSearchService);
@@ -58,14 +60,8 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
     this.loadClaims();
   });
 
-  readonly statusTabs: ClaimStatusTab[] = [
-    { status: ClaimStatus.UNDER_REVIEW, label: 'Need Review' },
-    { status: ClaimStatus.REIMBURSEMENT_REVIEW, label: 'Reimbursement' },
-    { status: ClaimStatus.NEED_INFO, label: 'Need Info' },
-    { status: ClaimStatus.REJECTED, label: 'Rejected' },
-    { status: ClaimStatus.APPROVED, label: 'Approved' },
-    { status: ClaimStatus.PAID, label: 'Paid' },
-  ];
+  readonly statusTabs: ClaimStatusTab[] = this.buildStatusTabs();
+  readonly canBatchPay = this.isPayerRole();
 
   readonly ClaimStatus = ClaimStatus;
   readonly PaymentResponsibility = PaymentResponsibility;
@@ -78,9 +74,14 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
 
   claims: Claim[] = [];
   insurers: Insurer[] = [];
+  batchPayProviders: { id: string; name: string }[] = [];
   filterInsuranceCompanyId = '';
+  filterProviderId = '';
+  selectedClaimIds = new Set<string>();
+  batchPreview: ClaimBatchPayPreview | null = null;
+  batchPaying = false;
   loading = true;
-  activeStatus = ClaimStatus.UNDER_REVIEW;
+  activeStatus = this.statusTabs[0]?.status ?? ClaimStatus.UNDER_REVIEW;
   searchQuery = '';
   filterDateFrom = '';
   filterDateTo = '';
@@ -114,9 +115,11 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
         this.filterInsuranceCompanyId = insuranceCompanyId;
         this.page = 1;
         this.loadClaims();
+        this.loadBatchPayProviders();
       });
     }
     this.loadClaims();
+    this.loadBatchPayProviders();
   }
 
   ngOnDestroy(): void {
@@ -154,6 +157,7 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
       return;
     }
     this.loadClaims();
+    this.loadBatchPayProviders();
   }
 
   onSearchInput(value: string): void {
@@ -176,6 +180,7 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
       return;
     }
     this.loadClaims();
+    this.loadBatchPayProviders();
   }
 
   clearSearch(): void {
@@ -194,6 +199,7 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
       });
     }
     this.loadClaims();
+    this.loadBatchPayProviders();
   }
 
   onAmountFilterToggle(enabled: boolean): void {
@@ -318,6 +324,7 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
       maxAmount: this.amountFilterEnabled ? this.amountSelectedMax : undefined,
       sort: `${sortPrefix}${this.sortColumn}`,
       insuranceCompanyId: this.filterInsuranceCompanyId || undefined,
+      providerId: this.filterProviderId || undefined,
     }).subscribe({
       next: (res) => {
         this.claims = res.data;
@@ -326,6 +333,7 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
         this.page = res.meta.page;
         this.limit = res.meta.limit;
         this.loading = false;
+        this.selectedClaimIds.clear();
       },
       error: () => {
         this.loading = false;
@@ -389,5 +397,202 @@ export class InsurerClaimsComponent implements OnInit, OnDestroy {
         }
       },
     });
+  }
+
+  get providerOptions(): { id: string; name: string }[] {
+    return this.batchPayProviders;
+  }
+
+  get showBatchPay(): boolean {
+    return this.canBatchPay && this.activeStatus === ClaimStatus.APPROVED;
+  }
+
+  onProviderFilterChange(value: string): void {
+    this.filterProviderId = value;
+    this.selectedClaimIds.clear();
+    this.page = 1;
+    this.loadClaims();
+  }
+
+  toggleClaim(id: string, checked: boolean): void {
+    if (checked) this.selectedClaimIds.add(id);
+    else this.selectedClaimIds.delete(id);
+  }
+
+  toggleAllVisible(checked: boolean): void {
+    for (const claim of this.claims) {
+      if (checked) this.selectedClaimIds.add(claim.id);
+      else this.selectedClaimIds.delete(claim.id);
+    }
+  }
+
+  previewBatchPay(): void {
+    if (!this.filterProviderId || this.selectedClaimIds.size === 0) return;
+    this.api.batchPayPreview([...this.selectedClaimIds]).subscribe({
+      next: (preview) => { this.batchPreview = preview; },
+    });
+  }
+
+  closeBatchPreview(): void {
+    this.batchPreview = null;
+  }
+
+  confirmBatchPay(): void {
+    if (!this.batchPreview || this.batchPaying) return;
+    this.batchPaying = true;
+    this.api.batchPayClaims(this.batchPreview.claims.map((row) => row.id)).subscribe({
+      next: () => {
+        this.batchPaying = false;
+        this.batchPreview = null;
+        this.selectedClaimIds.clear();
+        this.loadClaims();
+        this.loadBatchPayProviders();
+      },
+      error: () => {
+        this.batchPaying = false;
+      },
+    });
+  }
+
+  printBatchPreview(): void {
+    const preview = this.batchPreview;
+    if (!preview) return;
+    const printedBy = preview.printedBy || this.auth.currentUser?.email || this.auth.currentUser?.phone || 'Insurer administrator';
+    const account = preview.bankAccount;
+    const accountLine = account
+      ? `${account.bankName || 'Bank'} · ${account.accountNumber || account.accountNumberMasked || '—'} · ${account.accountHolderName || preview.providerName}`
+      : 'No bank account on file';
+    const rows = preview.claims
+      .map((row) => `<tr><td>${this.escapeHtml(row.claimNumber)}</td><td>${this.escapeHtml(String(row.amount))} ETB</td></tr>`)
+      .join('');
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Payment slip ${this.escapeHtml(preview.providerName)}</title>
+  <style>
+    @page { size: landscape; margin: 12mm; }
+    body { font-family: "Georgia", "Times New Roman", serif; margin: 0; color: #1f2937; background: #fff; }
+    .slip {
+      width: 250mm;
+      min-height: 148mm;
+      margin: 0 auto;
+      padding: 16mm 18mm;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      box-sizing: border-box;
+      background: linear-gradient(#fff, #fff) padding-box, repeating-linear-gradient(-45deg, #f8fafc, #f8fafc 8px, #fff 8px, #fff 16px);
+    }
+    .kicker { letter-spacing: 0.18em; text-transform: uppercase; font-size: 11px; color: #0f766e; margin: 0 0 6px; }
+    h1 { margin: 0 0 4px; font-size: 28px; }
+    .meta { display: flex; justify-content: space-between; gap: 24px; margin: 18px 0; }
+    .box { flex: 1; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; }
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin: 0 0 4px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 6px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+    th { color: #64748b; font-weight: 600; }
+    .total { font-size: 22px; font-weight: 700; }
+    .sign { display: flex; justify-content: space-between; margin-top: 28px; }
+    .sign div { width: 42%; border-top: 1px solid #94a3b8; padding-top: 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <article class="slip">
+    <p class="kicker">Claimitmed payment slip</p>
+    <h1>Pay ${this.escapeHtml(preview.providerName)}</h1>
+    <p>Manual batch payment for ${preview.claimCount} approved claim(s).</p>
+    <div class="meta">
+      <div class="box"><p class="label">Date</p><strong>${this.escapeHtml(this.formatPayslipDate(preview.paymentDate))}</strong></div>
+      <div class="box"><p class="label">Amount</p><strong class="total">${this.escapeHtml(String(preview.totalAmount))} ETB</strong></div>
+      <div class="box"><p class="label">Bank account</p><strong>${this.escapeHtml(accountLine)}</strong></div>
+    </div>
+    <table>
+      <thead><tr><th>Claim</th><th>Amount</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="sign">
+      <div>Printed by<br><strong>${this.escapeHtml(printedBy)}</strong></div>
+      <div>Received by</div>
+    </div>
+  </article>
+  <script>window.onload = function () { window.print(); };</script>
+</body>
+</html>`;
+    const win = window.open('', '_blank', 'noopener,noreferrer');
+    if (!win) return;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  }
+
+  private formatPayslipDate(value: string): string {
+    const date = new Date(`${value}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  }
+
+  private escapeHtml(value: string): string {
+    return value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;');
+  }
+
+  private loadBatchPayProviders(): void {
+    if (!this.canBatchPay) {
+      this.batchPayProviders = [];
+      return;
+    }
+    this.api.getBatchPayProviders(this.filterInsuranceCompanyId || undefined).subscribe({
+      next: (providers) => {
+        this.batchPayProviders = providers;
+        if (this.filterProviderId && !providers.some((provider) => provider.id === this.filterProviderId)) {
+          this.filterProviderId = '';
+        }
+      },
+      error: () => {
+        this.batchPayProviders = [];
+      },
+    });
+  }
+
+  private isPayerRole(): boolean {
+    const role = this.auth.currentUser?.userType;
+    return role === UserType.INSURER || role === UserType.ADMIN;
+  }
+
+  private buildStatusTabs(): ClaimStatusTab[] {
+    const role = this.auth.currentUser?.userType;
+    if (role === UserType.INSURER) {
+      return [
+        { status: ClaimStatus.APPROVED, label: 'Approved' },
+        { status: ClaimStatus.PAID, label: 'Paid' },
+        { status: ClaimStatus.UNDER_REVIEW, label: 'Need Review' },
+        { status: ClaimStatus.REIMBURSEMENT_REVIEW, label: 'Reimbursement' },
+        { status: ClaimStatus.NEED_INFO, label: 'Need Info' },
+        { status: ClaimStatus.REJECTED, label: 'Rejected' },
+      ];
+    }
+    if (role === UserType.CLAIM_OFFICER) {
+      return [
+        { status: ClaimStatus.RETURNED_TO_OFFICER, label: 'Returned' },
+        { status: ClaimStatus.UNDER_REVIEW, label: 'Need Review' },
+        { status: ClaimStatus.REIMBURSEMENT_REVIEW, label: 'Reimbursement' },
+        { status: ClaimStatus.NEED_INFO, label: 'Need Info' },
+        { status: ClaimStatus.REJECTED, label: 'Rejected' },
+        { status: ClaimStatus.APPROVED, label: 'Approved' },
+        { status: ClaimStatus.PAID, label: 'Paid' },
+      ];
+    }
+    return [
+      { status: ClaimStatus.UNDER_REVIEW, label: 'Need Review' },
+      { status: ClaimStatus.RETURNED_TO_OFFICER, label: 'Returned' },
+      { status: ClaimStatus.REIMBURSEMENT_REVIEW, label: 'Reimbursement' },
+      { status: ClaimStatus.NEED_INFO, label: 'Need Info' },
+      { status: ClaimStatus.REJECTED, label: 'Rejected' },
+      { status: ClaimStatus.APPROVED, label: 'Approved' },
+      { status: ClaimStatus.PAID, label: 'Paid' },
+    ];
   }
 }

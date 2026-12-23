@@ -257,6 +257,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/medical-services/admin-medical-services.component').then(m => m.AdminMedicalServicesComponent),
       },
       {
+        path: 'admin/service-categories',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/service-categories/admin-service-categories.component').then(m => m.AdminServiceCategoriesComponent),
+      },
+      {
         path: 'admin/diagnoses',
         canActivate: [adminGuard],
         loadComponent: () => import('./features/admin/diagnoses/admin-diagnoses.component').then(m => m.AdminDiagnosesComponent),
@@ -265,6 +270,22 @@ export const routes: Routes = [
         path: 'admin/care-settings',
         canActivate: [adminGuard],
         loadComponent: () => import('./features/admin/care-settings/admin-care-settings.component').then(m => m.AdminCareSettingsComponent),
+      },
+      {
+        path: 'admin/insurers/:insurerId/agreed-prices',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/insurers/admin-agreed-prices.component').then(m => m.AdminAgreedPricesComponent),
+      },
+      {
+        path: 'admin/insurers/:insurerId/edit',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/insurers/admin-insurer-detail.component').then(m => m.AdminInsurerDetailComponent),
+        data: { formMode: 'edit' },
+      },
+      {
+        path: 'admin/insurers/:insurerId',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/insurers/admin-insurer-detail.component').then(m => m.AdminInsurerDetailComponent),
       },
       {
         path: 'admin/insurers',

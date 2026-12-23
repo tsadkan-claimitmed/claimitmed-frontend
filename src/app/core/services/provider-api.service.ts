@@ -152,6 +152,7 @@ export class ProviderApiService {
     unitPrice: number;
     totalPrice: number;
     serviceDate?: string;
+    durationDays?: number;
   }): Observable<TreatmentCase> {
     return this.http.post<TreatmentCase>(`${this.base}/treatments/${treatmentId}/items`, body);
   }
@@ -169,7 +170,9 @@ export class ProviderApiService {
   }
 
   addTreatmentDiagnosis(treatmentId: string, body: {
-    diagnosisId: string;
+    diagnosisId?: string;
+    description?: string;
+    icd10Code?: string;
     diagnosisDate?: string;
   }): Observable<TreatmentDiagnosis> {
     return this.http.post<TreatmentDiagnosis>(`${this.base}/treatments/${treatmentId}/diagnoses`, body);
@@ -181,17 +184,23 @@ export class ProviderApiService {
 
   updateTreatment(
     treatmentId: string,
-    body: { treatingPhysician?: string; treatmentReference?: string },
+    body: { treatingPhysician?: string; treatmentReference?: string; careSettingTypeId?: string },
   ): Observable<TreatmentCase> {
     return this.http.patch<TreatmentCase>(`${this.base}/treatments/${treatmentId}`, body);
   }
 
-  uploadTreatmentDocuments(treatmentId: string, files: File[]): Observable<TreatmentDocument[]> {
+  uploadTreatmentDocuments(
+    treatmentId: string,
+    files: File[],
+    documentType?: string,
+  ): Observable<TreatmentDocument[]> {
     const formData = new FormData();
     for (const file of files) {
       formData.append('files', file);
     }
-    return this.http.post<TreatmentDocument[]>(`${this.base}/treatments/${treatmentId}/documents`, formData);
+    let params = new HttpParams();
+    if (documentType) params = params.set('documentType', documentType);
+    return this.http.post<TreatmentDocument[]>(`${this.base}/treatments/${treatmentId}/documents`, formData, { params });
   }
 
   removeTreatmentDocument(treatmentId: string, documentId: string) {
@@ -338,6 +347,10 @@ export class ProviderApiService {
       formData.append('files', file, file.name);
     }
     return this.http.post<Claim>(`${this.base}/claims/${id}/resubmit`, formData);
+  }
+
+  appealClaim(id: string, body: { comment: string }): Observable<Claim> {
+    return this.http.post<Claim>(`${this.base}/claims/${id}/appeal`, body);
   }
 
   getProviders(): Observable<Provider[]> {

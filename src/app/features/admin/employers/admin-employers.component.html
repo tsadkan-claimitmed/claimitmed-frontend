@@ -136,6 +136,15 @@
                               <span>Date of Birth</span>
                               <input type="date" [(ngModel)]="enrollForm.dateOfBirth" name="enrollDob" />
                             </label>
+                            <label>
+                              <span>Sex</span>
+                              <select [(ngModel)]="enrollForm.sex" name="enrollSex">
+                                <option value="">Select…</option>
+                                @for (opt of sexOptions; track opt.value) {
+                                  <option [value]="opt.value">{{ opt.label }}</option>
+                                }
+                              </select>
+                            </label>
                           </div>
                           <div class="form-actions">
                             <button type="button" class="btn btn-secondary btn-sm" (click)="cancelEnroll()">Cancel</button>
@@ -176,6 +185,15 @@
                               <span>Date of Birth</span>
                               <input type="date" [(ngModel)]="dependentForm.dateOfBirth" name="depDob" />
                             </label>
+                            <label>
+                              <span>Sex</span>
+                              <select [(ngModel)]="dependentForm.sex" name="depSex">
+                                <option value="">Select…</option>
+                                @for (opt of sexOptions; track opt.value) {
+                                  <option [value]="opt.value">{{ opt.label }}</option>
+                                }
+                              </select>
+                            </label>
                           </div>
                           <div class="form-actions">
                             <button type="button" class="btn btn-secondary btn-sm" (click)="cancelAddDependent()">Cancel</button>
@@ -210,6 +228,15 @@
                                     <label>
                                       <span>Date of Birth</span>
                                       <input type="date" [(ngModel)]="editMemberForm.dateOfBirth" name="editDob" />
+                                    </label>
+                                    <label>
+                                      <span>Sex</span>
+                                      <select [(ngModel)]="editMemberForm.sex" name="editSex">
+                                        <option value="">Select…</option>
+                                        @for (opt of sexOptions; track opt.value) {
+                                          <option [value]="opt.value">{{ opt.label }}</option>
+                                        }
+                                      </select>
                                     </label>
                                     <label>
                                       <span>Status</span>

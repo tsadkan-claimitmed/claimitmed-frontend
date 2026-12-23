@@ -96,6 +96,7 @@ export interface Claim {
   paymentResponsibility?: PaymentResponsibility;
   memberId: string;
   providerId?: string;
+  providerName?: string | null;
   policyId: string;
   treatmentCaseId?: string;
   items: ClaimItem[];
@@ -123,6 +124,7 @@ export interface ClaimDetailPatient {
   lastName?: string | null;
   nationalId?: string | null;
   dateOfBirth?: string | null;
+  sex?: string | null;
   relationshipType: string;
   status: string;
 }
@@ -208,6 +210,7 @@ export interface ClaimPolicyCoverageItem {
 
 export interface ClaimTreatmentHistoryItem {
   id: string;
+  claimId?: string | null;
   treatmentReference?: string | null;
   treatmentDate?: string | null;
   providerName: string;
@@ -359,6 +362,15 @@ export interface MemberCoveredService {
   medicalServiceId?: string;
   serviceName: string;
   serviceCode: string;
+  category?: string | null;
+  categoryCode?: string | null;
+  categoryName?: string | null;
+  genericName?: string | null;
+  strength?: string | null;
+  dosageForm?: string | null;
+  presentation?: string | null;
+  country?: string | null;
+  countryCode?: string | null;
   benefitName: string | null;
   benefitCode: string | null;
   annualLimit: string | null;
@@ -411,11 +423,14 @@ export interface CoveragePool {
   annualLimit: number | string;
   consumedAmount: number | string;
   remainingAmount: number | string;
+  utilizationPercent?: number | null;
   benefitPeriodStart: string;
   benefitPeriodEnd: string;
+  eligibleSex?: string | null;
+  careTypeIds?: string[];
 }
 
-export interface EligibilityCheck {
+export interface EligibilityPolicyOption {
   memberId: string;
   memberNumber: string;
   firstName: string;
@@ -446,6 +461,19 @@ export interface EligibilityCheck {
   memberPayCopy?: string;
   cashlessRefusalReason?: string | null;
   visitDate?: string;
+  insuranceCompanyId?: string;
+  insuranceCompanyName?: string;
+  effectiveDate?: string | null;
+  expiryDate?: string | null;
+  maxPrincipalAge?: number | null;
+  dateOfBirth?: string | null;
+  sex?: string | null;
+  memberAge?: number | null;
+  coverage?: CoveragePool[];
+}
+
+export interface EligibilityCheck extends EligibilityPolicyOption {
+  policies?: EligibilityPolicyOption[];
 }
 
 export interface PolicyModule {
@@ -457,6 +485,7 @@ export interface PolicyModule {
   moduleKind: string;
   nestsUnderBenefitId?: string | null;
   careSetting: string;
+  careSettingTypeId?: string | null;
   annualLimit: string;
   coverageScope: string;
   status: string;
@@ -578,6 +607,8 @@ export interface Member {
   lastName: string;
   nationalId: string;
   dateOfBirth: string;
+  sex?: string | null;
+  phone?: string | null;
   relationshipType: string;
   status: string;
   policyId: string;
@@ -645,6 +676,7 @@ export interface EmployerEmployee {
   lastName: string;
   nationalId?: string | null;
   dateOfBirth?: string | null;
+  sex?: string | null;
   email?: string | null;
   phone?: string | null;
   status: string;
@@ -658,6 +690,7 @@ export interface EmployerEmployeeLookup {
   lastName: string;
   nationalId: string;
   dateOfBirth?: string | null;
+  sex?: string | null;
   email?: string | null;
   phone?: string | null;
   photoUrl?: string | null;
@@ -682,6 +715,7 @@ export interface EmployerEmployeeDependent {
   relationshipType: string;
   nationalId?: string | null;
   dateOfBirth?: string | null;
+  sex?: string | null;
   isEnrolled: boolean;
   status?: string | null;
 }
@@ -744,6 +778,47 @@ export interface Insurer extends OrgContactFields {
   createdAt?: string;
 }
 
+export interface InsurerBankAccount {
+  id: string;
+  insuranceCompanyId: string;
+  bankName: string;
+  accountNumber: string;
+  accountNumberMasked?: string;
+  accountHolderName?: string | null;
+  currency?: string;
+  isActive?: boolean;
+}
+
+export interface ProviderServiceFeeRow {
+  id: string;
+  insuranceCompanyId: string;
+  providerId: string;
+  providerName?: string | null;
+  providerCode?: string | null;
+  medicalServiceId: string;
+  serviceName?: string | null;
+  serviceCode?: string | null;
+  agreedRate: string | number;
+  effectiveDate?: string | null;
+  status?: string;
+}
+
+export interface ClaimBatchPayPreview {
+  providerId: string;
+  providerName: string;
+  paymentDate: string;
+  totalAmount: string | number;
+  claimCount: number;
+  printedBy?: string | null;
+  bankAccount?: {
+    bankName?: string | null;
+    accountHolderName?: string | null;
+    accountNumber?: string | null;
+    accountNumberMasked?: string | null;
+  } | null;
+  claims: { id: string; claimNumber: string; amount: string | number }[];
+}
+
 export interface InsurerNetworkLink {
   id: string;
   insuranceCompanyId: string;
@@ -773,6 +848,16 @@ export interface Benefit {
   nestsUnderBenefitId?: string | null;
   careSetting?: string;
   eligibleRelationships?: string | null;
+  eligibleSex?: string | null;
+  careTypeIds?: string[];
+}
+
+export interface MedicalServiceCategory {
+  id: string;
+  code: string;
+  name: string;
+  sortOrder: number;
+  active: boolean;
 }
 
 export interface MedicalService {
@@ -780,6 +865,15 @@ export interface MedicalService {
   serviceCode: string;
   serviceName: string;
   category?: string;
+  categoryId?: string | null;
+  categoryName?: string | null;
+  categoryCode?: string | null;
+  genericName?: string | null;
+  strength?: string | null;
+  dosageForm?: string | null;
+  presentation?: string | null;
+  country?: string | null;
+  countryCode?: string | null;
   defaultBenefitId?: string | null;
 }
 
@@ -893,6 +987,10 @@ export interface TreatmentDetailPolicy {
   networkType?: string | null;
   effectiveDate?: string | null;
   expiryDate?: string | null;
+  coverageLimitModel?: string;
+  annualLimit?: string | null;
+  coverageScope?: string | null;
+  careSettingConfigs?: PolicyCareSettingConfig[];
 }
 
 export interface TreatmentDetailInsurance {
@@ -1050,8 +1148,10 @@ export interface TreatmentItem {
   serviceName?: string;
   serviceCode?: string | null;
   quantity: number;
+  durationDays?: number | null;
   unitPrice: number | string | null;
   totalPrice: number | string | null;
+  agreedFee?: boolean;
   requiresPreauth?: boolean;
   preauthDecision?: string | null;
   preauthApprovedAmount?: string | null;
@@ -1078,6 +1178,8 @@ export interface CostEstimation {
   estimatedTotal: number | string;
   estimatedInsurerAmount: number | string;
   estimatedMemberAmount: number | string;
+  coverageLimitModel?: string;
+  memberSharePercent?: string | number | null;
   remainingCoverageBefore?: number | string;
   remainingCoverageAfter?: number | string;
   pools?: CostEstimationPool[];

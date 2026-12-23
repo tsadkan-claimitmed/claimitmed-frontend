@@ -54,7 +54,13 @@ export class PolicyApiService {
     maxPrincipalAge?: number;
     memberSharePercent?: number;
     creditCutoffPercent?: number;
-    modules?: { benefitId: string; annualLimit: number; careSetting?: string; coverageScope?: string }[];
+    modules?: {
+      benefitId: string;
+      annualLimit?: number;
+      careSetting?: string;
+      careSettingTypeId?: string;
+      coverageScope?: string;
+    }[];
     careSettingConfigs: {
       careSettingTypeId: string;
       memberSharePercent: number;
@@ -125,6 +131,8 @@ export class PolicyApiService {
     lastName?: string;
     nationalId?: string;
     dateOfBirth?: string;
+    sex?: string;
+    phone?: string;
   }): Observable<Member> {
     return this.http.post<Member>(`${this.base}/members`, body);
   }
@@ -138,6 +146,8 @@ export class PolicyApiService {
       lastName?: string;
       nationalId?: string;
       dateOfBirth?: string;
+      sex?: string;
+      phone?: string;
     },
   ): Observable<Member> {
     return this.http.post<Member>(`${this.base}/members/${primaryMemberId}/dependents`, body);
@@ -151,6 +161,8 @@ export class PolicyApiService {
       lastName?: string;
       nationalId?: string;
       dateOfBirth?: string;
+      sex?: string;
+      phone?: string;
       status?: string;
     },
   ): Observable<Member> {
@@ -236,7 +248,13 @@ export class PolicyApiService {
 
   replaceModules(
     policyId: string,
-    modules: { benefitId: string; annualLimit: number; careSetting?: string; coverageScope?: string }[],
+    modules: {
+      benefitId: string;
+      annualLimit?: number;
+      careSetting?: string;
+      careSettingTypeId?: string;
+      coverageScope?: string;
+    }[],
   ): Observable<PolicyModule[]> {
     return this.http.put<PolicyModule[]>(`${this.base}/policies/${policyId}/modules`, { modules });
   }

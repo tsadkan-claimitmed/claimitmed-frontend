@@ -42,7 +42,18 @@
             (mousedown)="selectService(service)"
           >
             <strong>{{ service.serviceName }}</strong>
-            <span class="service-code">{{ service.serviceCode }}</span>
+            @if (isMedication(service)) {
+              <dl class="rx-meta">
+                @for (row of prescriptionRows(service); track row.label) {
+                  <div class="rx-row">
+                    <dt>{{ row.label }}</dt>
+                    <dd>{{ row.value }}</dd>
+                  </div>
+                }
+              </dl>
+            } @else {
+              <span class="service-code">{{ service.serviceCode }}</span>
+            }
           </li>
         }
       }

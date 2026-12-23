@@ -119,6 +119,9 @@
               <option [ngValue]="model">{{ formatEnum(model) }}</option>
             }
           </select>
+          @if (mode === 'edit') {
+            <p class="cover-hint">Per benefit vs wallet is fixed for this policy. For a new agreement, create a new policy.</p>
+          }
         </div>
         @if (isWallet()) {
           <div class="form-group">
@@ -190,47 +193,67 @@
           }
         </div>
 
-        @if (!isWallet()) {
-          <div class="form-group span-2 cover-block" [class.cover-block-invalid]="!!coverError">
-            <label class="form-label">Cover</label>
-            <p class="cover-hint">Tick every benefit sold on this contract. At least one is required. A selected benefit needs an annual cap greater than zero.</p>
-            @if (coverError) {
-              <div class="form-error cover-block-error">{{ coverError }}</div>
+        <div class="form-group span-2 cover-block" [class.cover-block-invalid]="!!coverError">
+          <label class="form-label">Cover</label>
+          <p class="cover-hint">
+            @if (isWallet()) {
+              Tick every benefit included in this wallet. At least one is required. The money limit is the policy wallet above, not a cap per benefit.
+            } @else {
+              Tick every benefit sold on this contract. At least one is required. A selected benefit needs an annual cap greater than zero.
             }
-            @for (benefit of benefits; track benefit.id) {
-              <div class="cover-row">
-                <label class="cover-check">
+          </p>
+          @if (coverError) {
+            <div class="form-error cover-block-error">{{ coverError }}</div>
+          }
+          @for (benefit of benefits; track benefit.id) {
+            <div class="cover-row">
+              <label class="cover-check">
+                <input
+                  type="checkbox"
+                  [checked]="isBenefitSelected(benefit.id)"
+                  (change)="toggleBenefit(benefit.id, $any($event.target).checked)"
+                />
+                <span>
+                  {{ benefit.name }}
+                  <span class="cover-kind">{{ benefit.moduleKind === 'CORE' ? 'Core' : 'Add-on' }}</span>
+                </span>
+              </label>
+              @if (!isWallet() && isBenefitSelected(benefit.id)) {
+                <div class="cover-limit-wrap">
                   <input
-                    type="checkbox"
-                    [checked]="isBenefitSelected(benefit.id)"
-                    (change)="toggleBenefit(benefit.id, $any($event.target).checked)"
+                    type="number"
+                    class="form-control cover-limit"
+                    [value]="moduleLimits[benefit.id] ?? ''"
+                    min="0.01"
+                    step="0.01"
+                    (input)="setModuleLimit(benefit.id, $any($event.target).value)"
+                    placeholder="Annual cap (ETB)"
+                    [class.is-invalid]="!!moduleLimitErrors[benefit.id]"
                   />
-                  <span>
-                    {{ benefit.name }}
-                    <span class="cover-kind">{{ benefit.moduleKind === 'CORE' ? 'Core' : 'Add-on' }}</span>
-                  </span>
-                </label>
-                @if (isBenefitSelected(benefit.id)) {
-                  <div class="cover-limit-wrap">
-                    <input
-                      type="number"
-                      class="form-control cover-limit"
-                      [value]="moduleLimits[benefit.id] ?? ''"
-                      min="0.01"
-                      step="0.01"
-                      (input)="setModuleLimit(benefit.id, $any($event.target).value)"
-                      placeholder="Annual cap (ETB)"
-                      [class.is-invalid]="!!moduleLimitErrors[benefit.id]"
-                    />
-                    @if (moduleLimitErrors[benefit.id]) {
-                      <div class="form-error">{{ moduleLimitErrors[benefit.id] }}</div>
+                  @if (moduleLimitErrors[benefit.id]) {
+                    <div class="form-error">{{ moduleLimitErrors[benefit.id] }}</div>
+                  }
+                </div>
+              }
+              @if (isBenefitSelected(benefit.id)) {
+                <label class="percent-field">
+                  Care type
+                  <select
+                    class="form-control cover-limit"
+                    [ngModel]="moduleCareTypeIds[benefit.id] || ''"
+                    [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="setModuleCareType(benefit.id, $event)"
+                  >
+                    <option value="">Any care type</option>
+                    @for (type of careSettingTypes; track type.id) {
+                      <option [value]="type.id">{{ type.name }}</option>
                     }
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        }
+                  </select>
+                </label>
+              }
+            </div>
+          }
+        </div>
       </div>
       <div class="create-actions">
         <a [routerLink]="backPath" class="btn-secondary btn-sm">Cancel</a>

@@ -9,6 +9,13 @@
       {{ infoRequests()[0].reason || 'The reviewer asked for supporting details.' }}
     </div>
   }
+  @if (claim.status === ClaimStatus.RETURNED_TO_OFFICER && latestReturnNote()) {
+    <aside class="return-note-banner" role="status">
+      <p class="return-note-kicker">Returned from insurance</p>
+      <h2>Read this before approving again</h2>
+      <p>{{ latestReturnNote() }}</p>
+    </aside>
+  }
   @if (claim.status === ClaimStatus.REJECTED) {
     <div class="alert alert-error" role="alert">
       <strong>This claim was rejected.</strong>
@@ -71,6 +78,15 @@
           <button type="button" class="btn-secondary" (click)="showRequestInfoForm()" [disabled]="actionLoading">Request info</button>
           <button type="button" class="btn-danger" (click)="showRejectForm()" [disabled]="actionLoading">Reject</button>
         }
+        @if (canPay) {
+          <button type="button" class="hero-cta" (click)="openPayConfirm()" [disabled]="actionLoading">Pay</button>
+        }
+        @if (canReturnToOfficer) {
+          <button type="button" class="btn-secondary" (click)="showReturnForm()" [disabled]="actionLoading">Send back to officer</button>
+        }
+        @if (canAppeal) {
+          <button type="button" class="btn-secondary" (click)="showAppealForm()" [disabled]="actionLoading">Appeal</button>
+        }
         @if (canRetryPayment) {
           <button type="button" class="hero-cta" (click)="retryPayment.emit()" [disabled]="actionLoading">Retry payment</button>
         }
@@ -123,6 +139,56 @@
         <button type="submit" class="btn-primary" [disabled]="actionLoading || requestInfoForm.invalid">Send request</button>
       </div>
     </form>
+  }
+
+  @if (activeAction === 'return') {
+    <div class="confirm-backdrop" (click)="showReturnForm()" aria-hidden="true"></div>
+    <form class="confirm-dialog" (ngSubmit)="submitReturn()" role="dialog" aria-modal="true">
+      <div class="confirm-dialog-header">
+        <h3>Send claim {{ claim.claimNumber }} back to officer?</h3>
+      </div>
+      <div class="confirm-dialog-body">
+        <label class="form-label" for="return-comment">Comment</label>
+        <textarea id="return-comment" class="form-control" rows="4" [(ngModel)]="returnComment" name="returnComment" required></textarea>
+      </div>
+      <div class="confirm-dialog-actions">
+        <button type="button" class="btn-secondary" (click)="showReturnForm()">Cancel</button>
+        <button type="submit" class="btn-primary" [disabled]="actionLoading || !returnComment.trim()">Send back</button>
+      </div>
+    </form>
+  }
+
+  @if (activeAction === 'appeal') {
+    <div class="confirm-backdrop" (click)="showAppealForm()" aria-hidden="true"></div>
+    <form class="confirm-dialog" (ngSubmit)="submitAppeal()" role="dialog" aria-modal="true">
+      <div class="confirm-dialog-header">
+        <h3>Appeal claim {{ claim.claimNumber }}?</h3>
+      </div>
+      <div class="confirm-dialog-body">
+        <label class="form-label" for="appeal-comment">Comment</label>
+        <textarea id="appeal-comment" class="form-control" rows="4" [(ngModel)]="appealComment" name="appealComment" required></textarea>
+      </div>
+      <div class="confirm-dialog-actions">
+        <button type="button" class="btn-secondary" (click)="showAppealForm()">Cancel</button>
+        <button type="submit" class="btn-primary" [disabled]="actionLoading || !appealComment.trim()">Submit appeal</button>
+      </div>
+    </form>
+  }
+
+  @if (confirmPayOpen) {
+    <div class="confirm-backdrop" (click)="cancelPay()" aria-hidden="true"></div>
+    <div class="confirm-dialog" role="alertdialog" aria-modal="true">
+      <div class="confirm-dialog-header">
+        <h3>Pay claim {{ claim.claimNumber }}?</h3>
+      </div>
+      <div class="confirm-dialog-body">
+        <p>This records payment for the approved amount. Continue only if funds will be released to the provider or member.</p>
+      </div>
+      <div class="confirm-dialog-actions">
+        <button type="button" class="btn-secondary" (click)="cancelPay()">Cancel</button>
+        <button type="button" class="btn-primary" (click)="submitPay()" [disabled]="actionLoading">Confirm pay</button>
+      </div>
+    </div>
   }
 
   @if (confirmApprove) {
@@ -296,6 +362,22 @@
         />
       </section>
 
+      @if (claimNotes().length) {
+        <section class="card work-card notes-board">
+          <div class="card-kicker">Notes</div>
+          <h2>Written on this claim</h2>
+          <ul class="claim-notes">
+            @for (note of claimNotes(); track note.id) {
+              <li [class.provider]="note.source === 'provider'" [class.insurance]="note.source === 'insurance'">
+                <span class="note-source">{{ note.source === 'provider' ? 'Written from provider' : 'Written from insurance' }}</span>
+                <p>{{ note.text }}</p>
+                <div class="muted">{{ note.createdAt | date:'medium' }}</div>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       @if (infoRequests().length) {
         <section class="card work-card info-section">
           <h2>Information requested</h2>
@@ -388,7 +470,7 @@
                       <div class="muted">
                         @for (part of ruleDetailParts(rule); track $index) {
                           @if (part.link) {
-                            <a class="claim-inline-link" [routerLink]="part.link">{{ part.text }}</a>
+                            <a class="claim-inline-link" [routerLink]="part.link" target="_blank" rel="noopener noreferrer">{{ part.text }}</a>
                           } @else {
                             {{ part.text }}
                           }
@@ -418,7 +500,15 @@
                     @for (row of claim.treatmentHistory; track row.id) {
                       <tr [class.current-row]="row.isCurrentClaimTreatment">
                         <td>{{ (row.treatmentDate || row.createdAt) | date:'mediumDate' }}</td>
-                        <td>{{ row.treatmentReference || '—' }}</td>
+                        <td>
+                          @if (row.claimId && !row.isCurrentClaimTreatment) {
+                            <a class="claim-inline-link" [routerLink]="[backLink, row.claimId]" target="_blank" rel="noopener noreferrer">
+                              {{ row.treatmentReference || 'Open claim' }}
+                            </a>
+                          } @else {
+                            {{ row.treatmentReference || '—' }}
+                          }
+                        </td>
                         <td>{{ row.providerName }}</td>
                         <td>{{ amount(row.totalEstimatedAmount) | currency:'ETB':'symbol-narrow':'1.2-2' }}</td>
                       </tr>

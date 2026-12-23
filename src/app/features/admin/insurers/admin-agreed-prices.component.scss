@@ -1,0 +1,133 @@
+@use 'styles/variables' as *;
+@use 'styles/crud-actions';
+
+.prices-header {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-lg;
+  align-items: flex-start;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: $spacing-xs;
+  color: $color-primary-700;
+  text-decoration: none;
+  font-size: $font-size-sm;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-md;
+  align-items: center;
+  padding: $spacing-md $spacing-lg;
+  margin-bottom: $spacing-lg;
+}
+
+.field-label {
+  font-size: $font-size-sm;
+  font-weight: 600;
+  color: $color-gray-700;
+}
+
+.search-input,
+.filter-select {
+  min-width: 180px;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid $color-gray-300;
+  border-radius: $radius-md;
+  font: inherit;
+}
+
+.search-input {
+  flex: 1;
+  max-width: 280px;
+}
+
+.result-count {
+  margin-left: auto;
+  color: $color-gray-600;
+  font-size: $font-size-sm;
+}
+
+.muted {
+  color: $color-gray-500;
+  font-size: $font-size-sm;
+}
+
+.pagination-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: $spacing-md $spacing-lg;
+  border-top: 1px solid $color-gray-200;
+}
+
+.editor-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 40;
+}
+
+.editor-dialog {
+  position: fixed;
+  z-index: 41;
+  top: 8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(32rem, calc(100vw - 2rem));
+  background: $color-white;
+  border-radius: $radius-lg;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  overflow: visible;
+}
+
+.editor-header,
+.editor-body,
+.editor-actions {
+  padding: $spacing-lg $spacing-xl;
+}
+
+.editor-header {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-md;
+  border-bottom: 1px solid $color-gray-200;
+  h2 { margin: 0; }
+}
+
+.kicker {
+  margin: 0 0 4px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: $font-size-xs;
+  color: $color-primary-700;
+}
+
+.editor-body {
+  display: grid;
+  gap: $spacing-sm;
+}
+
+.editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-sm;
+  padding-top: $spacing-md;
+}
+
+.form-group {
+  display: grid;
+  gap: 6px;
+}
+
+.selected-service {
+  margin: 0 0 $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  background: $color-primary-50;
+  color: $color-primary-800;
+  font-weight: 600;
+}

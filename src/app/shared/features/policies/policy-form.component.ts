@@ -1,7 +1,7 @@
 import { Component, Input, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription, forkJoin } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { AbstractControl, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { PolicyApiService } from '../../../core/services/policy-api.service';
@@ -24,6 +24,7 @@ import { formatEnumLabel } from './policy-detail.utils';
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     ReactiveFormsModule,
     RouterModule,
     LoadingSpinnerComponent,
@@ -57,6 +58,7 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
   careSettingTypes: CareSettingType[] = [];
   selectedBenefitIds = new Set<string>();
   moduleLimits: Record<string, number | null> = {};
+  moduleCareTypeIds: Record<string, string> = {};
   moduleLimitErrors: Record<string, string> = {};
   percentForms: Record<string, FormGroup<{
     memberSharePercent: FormControl<number | null>;
@@ -65,7 +67,12 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
   }>> = {};
 
   readonly policyStatuses = ['ACTIVE', 'INACTIVE', 'EXPIRED'];
-  readonly coverageScopes = [CoverageScope.INDIVIDUAL, CoverageScope.FAMILY, CoverageScope.ALL];
+  readonly coverageScopes = [
+    CoverageScope.INDIVIDUAL,
+    CoverageScope.SPOUSE,
+    CoverageScope.CHILD,
+    CoverageScope.ALL,
+  ];
   readonly coverageLimitModels = [CoverageLimitModel.PER_BENEFIT, CoverageLimitModel.POLICY_WALLET];
   readonly policyNetworkTypes = [
     PolicyNetworkType.IN_NETWORK,
@@ -84,7 +91,7 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
     insuranceCompanyId: ['', Validators.required],
     coverageLimitModel: [CoverageLimitModel.PER_BENEFIT, Validators.required],
     annualLimit: [null as number | null],
-    coverageScope: [CoverageScope.FAMILY],
+    coverageScope: [CoverageScope.ALL],
     maxPrincipalAge: [null as number | null, [Validators.required, Validators.min(0)]],
     networkType: [PolicyNetworkType.IN_NETWORK, Validators.required],
   }, { validators: PolicyFormComponent.periodOrder });
@@ -146,6 +153,10 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
     if (this.submitted) this.validateCover(false);
   }
 
+  setModuleCareType(benefitId: string, value: string): void {
+    this.moduleCareTypeIds[benefitId] = value;
+  }
+
   percentForm(typeId: string) {
     if (!this.percentForms[typeId]) {
       this.percentForms[typeId] = this.buildPercentGroup();
@@ -173,7 +184,7 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
     this.submitted = true;
     this.form.markAllAsTouched();
     Object.values(this.percentForms).forEach((group) => group.markAllAsTouched());
-    const coverOk = this.isWallet() || this.validateCover(true);
+    const coverOk = this.validateCover(true);
 
     if (this.form.invalid || this.percentFormsInvalid() || !coverOk) {
       this.errorMessage = 'Fix the highlighted fields before saving.';
@@ -211,7 +222,7 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
   }
 
   private persistCreate(): void {
-    const modules = this.isWallet() ? undefined : this.buildModules();
+    const modules = this.buildModules();
     const value = this.form.getRawValue();
     const careSettingConfigs = this.careSettingPayload();
 
@@ -235,7 +246,7 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
       maxPrincipalAge: value.maxPrincipalAge ?? undefined,
       networkType: value.networkType || PolicyNetworkType.IN_NETWORK,
       careSettingConfigs,
-      ...(modules ? { modules } : {}),
+      modules,
     }).subscribe({
       next: (created) => {
         this.saving = false;
@@ -255,7 +266,7 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
 
   private persistUpdate(): void {
     if (!this.policy) return;
-    const modules = this.isWallet() ? undefined : this.buildModules();
+    const modules = this.buildModules();
     const value = this.form.getRawValue();
     const careSettingConfigs = this.careSettingPayload();
 
@@ -266,22 +277,24 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
       effectiveDate: value.effectiveDate || undefined,
       expiryDate: value.expiryDate || undefined,
       status: value.status ?? undefined,
+      annualLimit: value.coverageLimitModel === CoverageLimitModel.POLICY_WALLET
+        ? value.annualLimit ?? undefined
+        : undefined,
+      coverageScope: value.coverageLimitModel === CoverageLimitModel.POLICY_WALLET
+        ? value.coverageScope || undefined
+        : undefined,
       maxPrincipalAge: value.maxPrincipalAge ?? undefined,
       networkType: value.networkType ?? undefined,
       careSettingConfigs,
     }).subscribe({
       next: () => {
-        if (modules) {
-          this.api.replaceModules(this.policy!.id, modules).subscribe({
-            next: () => this.afterSave(),
-            error: (err) => {
-              this.errorMessage = err.userMessage ?? 'Policy saved, but cover modules failed.';
-              this.saving = false;
-            },
-          });
-        } else {
-          this.afterSave();
-        }
+        this.api.replaceModules(this.policy!.id, modules).subscribe({
+          next: () => this.afterSave(),
+          error: (err) => {
+            this.errorMessage = err.userMessage ?? 'Policy saved, but cover modules failed.';
+            this.saving = false;
+          },
+        });
       },
       error: (err) => {
         this.errorMessage = err.userMessage ?? 'Failed to save policy.';
@@ -311,6 +324,9 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
     }
 
     const selected = this.benefits.filter((benefit) => this.selectedBenefitIds.has(benefit.id));
+    if (this.isWallet()) {
+      return true;
+    }
     let coreTotal = 0;
     let ok = true;
     for (const benefit of selected) {
@@ -336,12 +352,18 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
     return ok;
   }
 
-  private buildModules(): { benefitId: string; annualLimit: number }[] {
+  private buildModules(): {
+    benefitId: string;
+    annualLimit?: number;
+    careSettingTypeId?: string;
+  }[] {
+    const wallet = this.isWallet();
     return this.benefits
       .filter((benefit) => this.selectedBenefitIds.has(benefit.id))
       .map((benefit) => ({
         benefitId: benefit.id,
-        annualLimit: Number(this.moduleLimits[benefit.id]),
+        ...(wallet ? {} : { annualLimit: Number(this.moduleLimits[benefit.id]) }),
+        ...(this.moduleCareTypeIds[benefit.id] ? { careSettingTypeId: this.moduleCareTypeIds[benefit.id] } : {}),
       }));
   }
 
@@ -431,17 +453,19 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
           insuranceCompanyId: policy.insuranceCompanyId,
           coverageLimitModel: (policy.coverageLimitModel as CoverageLimitModel) || CoverageLimitModel.PER_BENEFIT,
           annualLimit: policy.annualLimit ? Number(policy.annualLimit) : null,
-          coverageScope: (policy.coverageScope as CoverageScope) || CoverageScope.FAMILY,
+          coverageScope: this.normalizeScope(policy.coverageScope),
           maxPrincipalAge: policy.maxPrincipalAge ?? null,
           networkType: (policy.networkType ?? PolicyNetworkType.IN_NETWORK) as PolicyNetworkType,
         });
         this.form.controls.policyNumber.disable();
         this.form.controls.employerId.disable();
         this.form.controls.insuranceCompanyId.disable();
+        this.form.controls.coverageLimitModel.disable();
         this.syncWalletValidators();
         this.selectedBenefitIds = new Set();
         for (const module of policy.modules ?? []) {
           this.moduleLimits[module.benefitId] = Number(module.annualLimit);
+          this.moduleCareTypeIds[module.benefitId] = module.careSettingTypeId ?? '';
           this.selectedBenefitIds.add(module.benefitId);
         }
         for (const config of policy.careSettingConfigs ?? []) {
@@ -461,6 +485,14 @@ export class PolicyFormComponent implements OnInit, OnDestroy {
         this.loading = false;
       },
     });
+  }
+
+  private normalizeScope(scope?: string | null): CoverageScope {
+    if (scope === CoverageScope.FAMILY) return CoverageScope.ALL;
+    if (scope === CoverageScope.SPOUSE || scope === CoverageScope.CHILD || scope === CoverageScope.INDIVIDUAL) {
+      return scope;
+    }
+    return CoverageScope.ALL;
   }
 
   private static periodOrder(group: AbstractControl) {

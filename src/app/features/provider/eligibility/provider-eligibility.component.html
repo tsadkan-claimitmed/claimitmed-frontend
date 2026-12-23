@@ -22,82 +22,81 @@
   <div class="alert alert-error">{{ errorMessage }}</div>
 }
 
-@if (eligibility) {
+@if (policies.length) {
   <div class="card">
     <div class="card-header">
-      @if (eligibility.eligible) {
-        <h3>✅ Eligible — {{ eligibility.firstName }} {{ eligibility.lastName }}</h3>
-      } @else {
-        <h3>❌ Not Eligible — {{ eligibility.firstName }} {{ eligibility.lastName }}</h3>
-      }
+      <h3>{{ eligibility?.firstName || policies[0].firstName }} {{ eligibility?.lastName || policies[0].lastName }}</h3>
     </div>
     <div class="card-body">
       <div class="eligibility-identity">
         @if (memberPhotoUrl()) {
-          <img [src]="memberPhotoUrl()!" [alt]="eligibility.firstName + ' ' + eligibility.lastName" class="eligibility-photo" />
+          <img [src]="memberPhotoUrl()!" [alt]="memberName()" class="eligibility-photo" />
         } @else {
           <span class="eligibility-photo-fallback" aria-hidden="true">{{ memberInitials() }}</span>
         }
       </div>
-      @if (!eligibility.eligible && eligibility.ineligibilityReasons.length) {
-        <div class="alert alert-error" role="alert">
-          <ul>
-            @for (reason of eligibility.ineligibilityReasons; track reason) {
-              <li>{{ reason }}</li>
-            }
-          </ul>
-        </div>
-      }
-      @if (eligibility.eligible && eligibility.cashlessAllowed === false) {
-        <div class="alert alert-warning" role="status">
-          <strong>Credit stopped — collect cash, member will reimburse.</strong>
-          @if (eligibility.cashlessRefusalReason) {
-            <p>{{ eligibility.cashlessRefusalReason }}</p>
-          }
-        </div>
-      }
-      @if (eligibility.eligible && eligibility.cashlessAllowed === false) {
-        <div class="alert alert-warning" role="status">
-          <strong>Credit stopped — collect cash, member will reimburse.</strong>
-          @if (eligibility.cashlessRefusalReason) {
-            <p>{{ eligibility.cashlessRefusalReason }}</p>
-          }
-        </div>
-      }
-      @if (eligibility.eligible && eligibility.cashlessAllowed === false) {
-        <div class="alert alert-warning" role="status">
-          <strong>Credit stopped — collect cash, member will reimburse.</strong>
-          @if (eligibility.cashlessRefusalReason) {
-            <p>{{ eligibility.cashlessRefusalReason }}</p>
-          }
-        </div>
-      }
-      <div class="info-grid">
-        <div><strong>Member #:</strong> {{ eligibility.memberNumber }}</div>
-        <div><strong>Status:</strong> {{ eligibility.status }}</div>
-        <div><strong>Policy:</strong> {{ eligibility.policyName }} ({{ eligibility.policyNumber }})</div>
-        <div><strong>Policy Status:</strong> {{ eligibility.policyStatus }}</div>
-        <div><strong>Network Type:</strong> {{ policyNetworkTypeLabel() }}</div>
+
+      <div class="policy-card-grid">
+        @for (option of policies; track option.memberId) {
+          <button type="button" class="policy-card" [class.selected]="eligibility?.memberId === option.memberId" (click)="selectPolicy(option)">
+            <strong class="insurer-name">{{ option.insuranceCompanyName || 'Insurer' }}</strong>
+            <p>{{ option.policyName }}</p>
+            <p class="muted">{{ option.eligible ? 'Eligible' : 'Not eligible' }} · Copay {{ option.memberSharePercent || '—' }}%</p>
+          </button>
+        }
       </div>
 
-      @if (coverage.length > 0) {
-        <h4 style="margin-top: 1.5rem;">Coverage Balances</h4>
-        <div class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr><th>Benefit</th><th>Remaining</th><th>Annual Limit</th></tr>
-            </thead>
-            <tbody>
-              @for (pool of coverage; track pool.poolId) {
-                <tr>
-                  <td>{{ pool.benefitName ?? pool.benefitId.slice(0, 8) }}</td>
-                  <td>{{ pool.remainingAmount | currency:'ETB':'symbol-narrow':'1.0-0' }}</td>
-                  <td>{{ pool.annualLimit | currency:'ETB':'symbol-narrow':'1.0-0' }}</td>
-                </tr>
+      @if (eligibility) {
+        @if (!eligibility.eligible && eligibility.ineligibilityReasons.length) {
+          <div class="alert alert-error" role="alert">
+            <ul>
+              @for (reason of eligibility.ineligibilityReasons; track reason) {
+                <li>{{ reason }}</li>
               }
-            </tbody>
-          </table>
+            </ul>
+          </div>
+        }
+        @if (eligibility.eligible && eligibility.fullyUtilized) {
+          <div class="alert alert-error" role="status">
+            This cover is used up. The patient should pay the full amount today.
+          </div>
+        } @else if (eligibility.eligible && eligibility.reimbursementOnly) {
+          <div class="alert alert-warning" role="status">
+            Collect the full amount today. The patient can claim the insurance share later.
+          </div>
+        } @else if (eligibility.eligible && eligibility.memberSharePercent) {
+          <div class="alert alert-success" role="status">
+            The patient pays {{ eligibility.memberSharePercent }}% today.
+          </div>
+        }
+        <div class="info-grid">
+          <div><strong>Insurer:</strong> {{ eligibility.insuranceCompanyName || '—' }}</div>
+          <div><strong>Member #:</strong> {{ eligibility.memberNumber }}</div>
+          <div><strong>Status:</strong> {{ eligibility.status }}</div>
+          <div><strong>Policy:</strong> {{ eligibility.policyName }} ({{ eligibility.policyNumber }})</div>
+          <div><strong>Policy Status:</strong> {{ eligibility.policyStatus }}</div>
+          <div><strong>Network Type:</strong> {{ policyNetworkTypeLabel() }}</div>
         </div>
+
+        @if (coverage.length > 0) {
+          <h4 style="margin-top: 1.5rem;">Coverage Balances</h4>
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr><th>Benefit</th><th>Remaining</th><th>Annual Limit</th></tr>
+              </thead>
+              <tbody>
+                @for (pool of coverage; track pool.poolId) {
+                  <tr>
+                    <td>{{ pool.benefitName ?? pool.benefitId?.slice(0, 8) }}</td>
+                    <td>{{ pool.remainingAmount | currency:'ETB':'symbol-narrow':'1.0-0' }}</td>
+                    <td>{{ pool.annualLimit | currency:'ETB':'symbol-narrow':'1.0-0' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       }
     </div>
   </div>
@@ -131,5 +130,37 @@
     color: #374151;
     font-size: 2rem;
     font-weight: 700;
+  }
+
+  .policy-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .policy-card {
+    text-align: left;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.75rem;
+    padding: 0.85rem;
+    background: #fff;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .policy-card.selected {
+    border-color: #0d9488;
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16);
+  }
+
+  .insurer-name {
+    font-weight: 700;
+  }
+
+  .muted {
+    color: #6b7280;
+    font-size: 0.8rem;
+    margin: 0.25rem 0 0;
   }
 </style>

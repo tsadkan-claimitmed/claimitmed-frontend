@@ -13,6 +13,7 @@ import {
 import { ORG_CONTACT_CRUD_FIELDS } from '../../../shared/constants/org-contact-fields';
 import { Employer, FamilyGroup, Member, PolicyListItem } from '../../../core/models';
 import { MemberRelationship } from '../../../core/models/enums';
+import { SEX_OPTIONS } from '../../../shared/constants/sex-options';
 
 type EmployerRow = Employer & { policyCount: number };
 
@@ -23,6 +24,7 @@ interface EnrollForm {
   lastName: string;
   nationalId: string;
   dateOfBirth: string;
+  sex: string;
 }
 
 interface DependentForm {
@@ -32,6 +34,7 @@ interface DependentForm {
   lastName: string;
   nationalId: string;
   dateOfBirth: string;
+  sex: string;
 }
 
 interface EditMemberForm {
@@ -40,6 +43,7 @@ interface EditMemberForm {
   lastName: string;
   nationalId: string;
   dateOfBirth: string;
+  sex: string;
   status: string;
 }
 
@@ -102,6 +106,7 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
   ];
 
   readonly memberStatuses = ['ACTIVE', 'INACTIVE', 'TERMINATED'];
+  readonly sexOptions = SEX_OPTIONS;
 
   readonly columns: CrudColumn[] = [
     { key: 'employerCode', label: 'Code' },
@@ -316,6 +321,7 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
       lastName: this.enrollForm.lastName.trim() || undefined,
       nationalId: this.enrollForm.nationalId.trim() || undefined,
       dateOfBirth: this.enrollForm.dateOfBirth || undefined,
+      sex: this.enrollForm.sex || undefined,
     }).subscribe({
       next: () => {
         this.panelSaving = false;
@@ -358,6 +364,7 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
       lastName: this.dependentForm.lastName.trim() || undefined,
       nationalId: this.dependentForm.nationalId.trim() || undefined,
       dateOfBirth: this.dependentForm.dateOfBirth || undefined,
+      sex: this.dependentForm.sex || undefined,
     }).subscribe({
       next: () => {
         this.panelSaving = false;
@@ -380,6 +387,7 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
       lastName: member.lastName ?? '',
       nationalId: member.nationalId ?? '',
       dateOfBirth: member.dateOfBirth?.slice(0, 10) ?? '',
+      sex: member.sex ?? '',
       status: member.status,
     };
     this.enrollTarget = null;
@@ -402,6 +410,7 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
       lastName: this.editMemberForm.lastName.trim() || undefined,
       nationalId: this.editMemberForm.nationalId.trim() || undefined,
       dateOfBirth: this.editMemberForm.dateOfBirth || undefined,
+      sex: this.editMemberForm.sex || undefined,
       status: this.editMemberForm.status,
     }).subscribe({
       next: () => {
@@ -556,6 +565,7 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
       lastName: '',
       nationalId: '',
       dateOfBirth: '',
+      sex: '',
     };
   }
 
@@ -567,6 +577,7 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
       lastName: '',
       nationalId: '',
       dateOfBirth: '',
+      sex: '',
     };
   }
 
@@ -577,6 +588,7 @@ export class AdminEmployersComponent implements OnInit, OnDestroy {
       lastName: '',
       nationalId: '',
       dateOfBirth: '',
+      sex: '',
       status: 'ACTIVE',
     };
   }

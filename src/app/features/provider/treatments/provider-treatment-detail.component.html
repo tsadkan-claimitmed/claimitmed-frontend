@@ -78,13 +78,42 @@
         <div>
           <p class="eyebrow">{{ isPreauthRequest() ? 'Preauthorization' : 'Patient check-in' }}</p>
           <h1>{{ patientName() }}</h1>
+          @if (patientNumber()) {
+            <p class="hero-patient-number">Patient # {{ patientNumber() }}</p>
+          }
           <p class="hero-meta">
             Member # {{ treatment.patient.memberNumber }}
             · {{ formatEnum(treatment.patient.relationshipType) }}
-            · {{ treatment.insurance.name }}
           </p>
         </div>
       </div>
+      <div class="hero-insurer">
+        <span class="visit-status-kicker">Insurance</span>
+        <strong>{{ treatment.insurance.name }}</strong>
+      </div>
+      @if (!isPreauthRequest()) {
+        <div class="hero-care-type">
+          <span class="visit-status-kicker">Care type</span>
+          @if (isOpen) {
+            @for (_ of [careTypeSelectKey]; track _) {
+              <select
+                class="form-control"
+                [ngModel]="careTypeSelectValue()"
+                [ngModelOptions]="{standalone: true}"
+                (ngModelChange)="promptCareSettingChange($event)"
+                [disabled]="saving"
+                aria-label="Care type"
+              >
+                @for (careType of careSettingTypes; track careType.id) {
+                  <option [value]="careType.id">{{ careType.name }}</option>
+                }
+              </select>
+            }
+          } @else {
+            <strong>{{ careSettingName() }}</strong>
+          }
+        </div>
+      }
       <div class="hero-status">
         <div class="visit-status" [class.open]="isOpen" [class.done]="!isOpen">
           <span class="visit-status-dot" aria-hidden="true"></span>
@@ -205,6 +234,10 @@
 
     <section class="context-card">
       <div class="context-grid">
+        <div>
+          <span class="label">Insurance</span>
+          <strong>{{ treatment.insurance.name }}</strong>
+        </div>
         <div>
           <span class="label">Policy</span>
           <strong>{{ treatment.policy.policyName || treatment.policy.policyNumber }}</strong>
@@ -340,9 +373,46 @@
           </section>
         }
 
+        <section class="card work-card docs-card">
+          <div class="card-kicker">Records</div>
+          <h2>Visit files</h2>
+          <p class="empty-hint">Certificate, invoice, and receipt are required. Prescription and other files are optional.</p>
+          <div class="doc-slots">
+            @for (slot of documentSlots; track slot.type) {
+              <div class="doc-slot" [class.ready]="documentsForSlot(slot.type).length">
+                <div class="doc-slot-head">
+                  <strong>{{ slot.label }}</strong>
+                  <span [class.required]="slot.required">{{ slot.hint }}</span>
+                </div>
+                @for (document of documentsForSlot(slot.type); track document.id) {
+                  <div class="doc-file">
+                    <button type="button" class="attachment-open" (click)="openAttachment(document)">
+                      {{ document.originalFilename || 'File' }}
+                    </button>
+                    @if (isOpen) {
+                      <button type="button" class="btn-link-danger btn-sm" (click)="promptRemoveDocument(document)" [disabled]="saving">Remove</button>
+                    }
+                  </div>
+                }
+                @if (isOpen) {
+                  <label class="slot-upload" [attr.for]="'slot-' + slot.type">
+                    <input
+                      [id]="'slot-' + slot.type"
+                      type="file"
+                      (change)="onFilesSelected($event, slot.type)"
+                      [disabled]="saving"
+                    />
+                    {{ documentsForSlot(slot.type).length ? 'Replace / add file' : 'Upload file' }}
+                  </label>
+                }
+              </div>
+            }
+          </div>
+        </section>
+
         <section class="card work-card">
           <div class="card-kicker">{{ isPreauthRequest() ? '1. Request' : '1. Visit' }}</div>
-          <h2>{{ isPreauthRequest() ? (isPreauthDraft() ? 'Doctor *' : 'Doctor') : 'Doctor and reference' }}</h2>
+          <h2>{{ isPreauthRequest() ? (isPreauthDraft() ? 'Doctor *' : 'Doctor') : 'Doctor and patient number' }}</h2>
           @if (isOpen) {
             <form [formGroup]="visitForm" class="visit-details-form">
               <div class="form-group">
@@ -360,12 +430,12 @@
               </div>
               @if (!isPreauthRequest()) {
                 <div class="form-group">
-                  <label class="form-label" for="treatmentReference">Reference number</label>
+                  <label class="form-label" for="treatmentReference">Patient number <span class="optional-mark">optional</span></label>
                   <input
                     id="treatmentReference"
                     class="form-control"
                     formControlName="treatmentReference"
-                    placeholder="Internal or EMR reference"
+                    placeholder="Hospital or clinic patient number"
                     (blur)="saveVisitDetails()"
                   />
                 </div>
@@ -374,7 +444,7 @@
           } @else if (isPreauthRequest()) {
             <p class="readonly-line"><strong>{{ treatment.treatingPhysician || 'No doctor recorded' }}</strong></p>
           } @else {
-            <p class="readonly-line"><strong>{{ treatment.treatingPhysician || 'No doctor recorded' }}</strong> · {{ treatment.treatmentReference || 'No reference' }}</p>
+            <p class="readonly-line"><strong>{{ treatment.treatingPhysician || 'No doctor recorded' }}</strong>@if (treatment.treatmentReference) { · Patient # {{ treatment.treatmentReference }} }</p>
           }
         </section>
 
@@ -463,25 +533,40 @@
                     [requiresPreauthOnly]="isPreauthRequest()"
                     [excludePreauthRequired]="!isPreauthRequest()"
                     [careSettingTypeId]="treatment.careSettingTypeId ?? null"
-                    [placeholder]="isPreauthRequest() ? 'Search services that require preauthorization...' : 'Search check-in services...'"
+                    [placeholder]="isPreauthRequest() ? 'Search covered preauth services...' : 'Search services covered by this policy...'"
                     (serviceSelected)="onServiceSelected($event)"
+                    (servicePicked)="onCatalogServicePicked($event)"
                   />
                 </div>
-                @if (!isPreauthRequest()) {
+                @if (!isPreauthRequest() || isProcedureService()) {
                   <div class="form-group">
                     <label class="form-label" for="serviceDate">Date</label>
                     <input id="serviceDate" type="date" class="form-control" formControlName="serviceDate" />
                   </div>
                 }
-                <div class="form-group">
-                  <label class="form-label">Qty</label>
-                  <input type="number" class="form-control" formControlName="quantity" />
-                </div>
+                @if (isMedicationService()) {
+                  <div class="form-group">
+                    <label class="form-label">Qty</label>
+                    <input type="number" class="form-control" formControlName="quantity" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Duration (days)</label>
+                    <input type="number" class="form-control" formControlName="durationDays" min="1" />
+                  </div>
+                }
+                @if (!isProcedureService() && !isMedicationService()) {
+                  <div class="form-group">
+                    <label class="form-label">Qty</label>
+                    <input type="number" class="form-control" formControlName="quantity" />
+                  </div>
+                }
                 <div class="form-group">
                   <label class="form-label">Unit price</label>
                   <input type="number" class="form-control" formControlName="unitPrice" min="0.01" step="0.01" />
                   @if (feeLoading) {
                     <span class="field-hint">Loading agreed fee...</span>
+                  } @else if (unitPriceLocked) {
+                    <span class="field-hint">Agreed insurer fee — not editable</span>
                   }
                 </div>
                 <button type="submit" class="btn-secondary" [disabled]="!canAddService()">Add</button>
@@ -491,16 +576,23 @@
         </section>
 
           <section class="card work-card">
-            <div class="card-kicker">2. Diagnosis</div>
-            <h2>Diagnosis</h2>
+            <div class="card-kicker">Diagnosis</div>
+            <h2>Diagnoses</h2>
             @if (treatment.diagnoses?.length) {
+              <p class="empty-hint">{{ treatment.diagnoses?.length }} on this visit</p>
               <ul class="diagnosis-list">
                 @for (diagnosis of treatment.diagnoses; track diagnosis.id) {
-                  <li>
-                    <div>
-                      <strong>{{ diagnosis.icd10Code || diagnosis.diagnosisId }}</strong>
-                      @if (diagnosis.description) { <span> — {{ diagnosis.description }}</span> }
-                      <span class="muted"> · {{ formatDateOnly(diagnosis.diagnosisDate) }}</span>
+                  <li class="diagnosis-item">
+                    @if (diagnosisCode(diagnosis); as code) {
+                      <span class="dx-code">{{ code }}</span>
+                    } @else {
+                      <span class="dx-code muted">—</span>
+                    }
+                    <div class="dx-copy">
+                      <strong>{{ diagnosisName(diagnosis) }}</strong>
+                      <div class="dx-meta">
+                        <span>{{ formatDateOnly(diagnosis.diagnosisDate) }}</span>
+                      </div>
                     </div>
                     @if (canRemoveDiagnoses()) {
                       <button
@@ -514,150 +606,81 @@
                 }
               </ul>
             } @else {
-              <p class="empty-hint">
-                {{ isPreauthRequest()
-                  ? 'No diagnosis yet. Add ICD-10 codes for this preauthorization request.'
-                  : 'No diagnosis yet. Add ICD-10 codes next to the services for this visit.' }}
-              </p>
+              <p class="empty-hint">Search by name. If it is not in the list, add it. An ICD-10 code is optional.</p>
             }
             @if (canAddDiagnoses()) {
-              <div class="add-diagnosis">
-                <div class="dx-switch" role="tablist" aria-label="How to add a diagnosis">
-                  <button
-                    type="button"
-                    role="tab"
-                    [class.on]="diagnosisSource === 'previous'"
-                    (click)="setDiagnosisSource('previous')"
-                  >
-                    This patient
-                    @if (unusedPreviousDiagnoses().length) {
-                      <span class="dx-count">{{ unusedPreviousDiagnoses().length }}</span>
-                    }
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    [class.on]="diagnosisSource === 'catalog'"
-                    (click)="setDiagnosisSource('catalog')"
-                  >ICD-10 catalog</button>
-                </div>
-
-                @if (diagnosisSource === 'previous') {
-                  <div class="previous-dx-panel">
-                    @if (previousDiagnosesLoading) {
-                      <p class="muted">Looking up this patient’s earlier diagnoses...</p>
-                    } @else if (!previousDiagnoses.length) {
-                      <div class="previous-dx-empty">
-                        <p>No earlier diagnoses on file for this patient.</p>
-                        <button type="button" class="btn-secondary btn-sm" (click)="setDiagnosisSource('catalog')">Search the ICD-10 catalog</button>
-                      </div>
-                    } @else {
-                      <div class="previous-dx-toolbar">
-                        <div class="search-field">
-                          <span class="search-icon" aria-hidden="true">🔍</span>
-                          <input
-                            id="previous-diagnosis-filter"
-                            type="search"
-                            class="form-control search-input"
-                            placeholder="Filter by code or name..."
-                            aria-label="Filter previous diagnoses"
-                            [(ngModel)]="previousDiagnosisQuery"
-                            [ngModelOptions]="{standalone: true}"
-                          />
-                        </div>
-                        <p class="previous-dx-hint">One tap adds the same ICD-10 diagnosis with its original diagnosed date.</p>
-                      </div>
-                      @if (previousDiagnosisOptions().length === 0) {
-                        <p class="empty-hint">Nothing matches that filter, or those diagnoses are already on this request.</p>
-                      } @else {
-                        <ul class="previous-dx-list">
-                          @for (diagnosis of previousDiagnosisOptions(); track diagnosis.diagnosisId) {
-                            <li>
-                              <div class="previous-dx-card">
-                                <span class="dx-code">{{ diagnosis.icd10Code }}</span>
-                                <div class="dx-copy">
-                                  <strong>{{ diagnosis.description }}</strong>
-                                  <span class="dx-meta">
-                                    <span class="dx-pill">{{ previousPurposeLabel(diagnosis.lastPurpose) }}</span>
-                                    Last diagnosed {{ formatDateOnly(diagnosis.lastDiagnosisDate) }}
-                                  </span>
-                                </div>
-                                <button
-                                  type="button"
-                                  class="btn-primary btn-sm dx-add"
-                                  (click)="addPreviousDiagnosis(diagnosis)"
-                                  [disabled]="saving"
-                                >Add</button>
-                              </div>
+              <form (ngSubmit)="addDiagnosis()" class="add-diagnosis">
+                <div class="diagnosis-grid">
+                  <div class="form-group diagnosis-search-select" [class.disabled]="saving">
+                    <label class="form-label" for="treatment-diagnosis-search">Diagnosis</label>
+                    <div class="search-field">
+                      <span class="search-icon" aria-hidden="true">🔍</span>
+                      <input
+                        id="treatment-diagnosis-search"
+                        type="search"
+                        class="form-control search-input"
+                        placeholder="Search or type a new diagnosis..."
+                        [disabled]="saving"
+                        [ngModel]="diagnosisQuery"
+                        [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="onDiagnosisSearchInput($event)"
+                        (focus)="onDiagnosisSearchFocus()"
+                        autocomplete="off"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        [attr.aria-expanded]="diagnosisOpen"
+                      />
+                      @if (diagnosisQuery && !saving) {
+                        <button type="button" class="search-clear" (click)="clearDiagnosisSelection()" aria-label="Clear diagnosis">×</button>
+                      }
+                    </div>
+                    @if (diagnosisOpen && !saving) {
+                      <ul class="results-list" role="listbox">
+                        @if (diagnosisCatalogLoading) {
+                          <li class="result-item muted">Searching...</li>
+                        } @else {
+                          @for (diagnosis of filteredDiagnoses(); track diagnosis.id) {
+                            <li
+                              role="option"
+                              class="result-item"
+                              [class.selected]="selectedDiagnosis?.id === diagnosis.id"
+                              (mousedown)="selectDiagnosis(diagnosis)"
+                            >
+                              <strong>{{ diagnosisCatalogTitle(diagnosis) }}</strong>
+                              @if (diagnosisCatalogSubtitle(diagnosis); as subtitle) {
+                                <span class="service-code">{{ subtitle }}</span>
+                              }
                             </li>
                           }
-                        </ul>
-                      }
+                          @if (diagnosisQuery.trim().length > 1 && !selectedDiagnosis) {
+                            <li
+                              role="option"
+                              class="result-item"
+                              (mousedown)="addDiagnosisFromSearch($event)"
+                            >
+                              <strong>Add “{{ diagnosisQuery.trim() }}”</strong>
+                              <span class="service-code">No ICD code required</span>
+                            </li>
+                          } @else if (filteredDiagnoses().length === 0) {
+                            <li class="result-item muted">No catalog match. Add the name above.</li>
+                          }
+                        }
+                      </ul>
                     }
                   </div>
-                } @else {
-                  <form (ngSubmit)="addDiagnosis()">
-                    <div class="diagnosis-grid">
-                      <div class="form-group diagnosis-search-select" [class.disabled]="saving">
-                        <label class="form-label" for="treatment-diagnosis-search">Diagnosis</label>
-                        <div class="search-field">
-                          <span class="search-icon" aria-hidden="true">🔍</span>
-                          <input
-                            id="treatment-diagnosis-search"
-                            type="search"
-                            class="form-control search-input"
-                            placeholder="Search ICD-10 code or description..."
-                            [disabled]="saving"
-                            [ngModel]="diagnosisQuery"
-                            [ngModelOptions]="{standalone: true}"
-                            (ngModelChange)="onDiagnosisSearchInput($event)"
-                            (focus)="onDiagnosisSearchFocus()"
-                            autocomplete="off"
-                            role="combobox"
-                            aria-autocomplete="list"
-                            [attr.aria-expanded]="diagnosisOpen"
-                          />
-                          @if (diagnosisQuery && !saving) {
-                            <button type="button" class="search-clear" (click)="clearDiagnosisSelection()" aria-label="Clear diagnosis">×</button>
-                          }
-                        </div>
-                        @if (diagnosisOpen && !saving) {
-                          <ul class="results-list" role="listbox">
-                            @if (diagnosisCatalogLoading) {
-                              <li class="result-item muted">Searching...</li>
-                            } @else if (filteredDiagnoses().length === 0) {
-                              <li class="result-item muted">No diagnoses found</li>
-                            } @else {
-                              @for (diagnosis of filteredDiagnoses(); track diagnosis.id) {
-                                <li
-                                  role="option"
-                                  class="result-item"
-                                  [class.selected]="selectedDiagnosis?.id === diagnosis.id"
-                                  (mousedown)="selectDiagnosis(diagnosis)"
-                                >
-                                  <strong>{{ diagnosis.icd10Code }}</strong>
-                                  <span class="service-code">{{ diagnosis.description }}</span>
-                                </li>
-                              }
-                            }
-                          </ul>
-                        }
-                      </div>
-                      <div class="form-group">
-                        <label class="form-label" for="diagnosisDate">Date</label>
-                        <input
-                          id="diagnosisDate"
-                          type="date"
-                          class="form-control"
-                          [(ngModel)]="diagnosisDate"
-                          [ngModelOptions]="{standalone: true}"
-                        />
-                      </div>
-                      <button type="submit" class="btn-secondary" [disabled]="!canAddDiagnosis()">Add</button>
-                    </div>
-                  </form>
-                }
-              </div>
+                  <div class="form-group">
+                    <label class="form-label" for="diagnosisDate">Date</label>
+                    <input
+                      id="diagnosisDate"
+                      type="date"
+                      class="form-control"
+                      [(ngModel)]="diagnosisDate"
+                      [ngModelOptions]="{standalone: true}"
+                    />
+                  </div>
+                  <button type="submit" class="btn-secondary" [disabled]="!canAddDiagnosis()">Add</button>
+                </div>
+              </form>
             }
           </section>
 
@@ -695,46 +718,6 @@
           }
         }
 
-        <section class="card work-card">
-          <div class="card-kicker">3. Records</div>
-          <h2>Attachments</h2>
-          @if (isOpen) {
-            <label class="file-drop" for="checkin-files">
-              <input id="checkin-files" type="file" multiple (change)="onFilesSelected($event)" [disabled]="saving" />
-              <svg class="file-drop-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v8.6l2.3-2.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L11 12.6V4a1 1 0 0 1 1-1Zm-7 14a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/>
-              </svg>
-              <strong>Attach medical records or supporting files</strong>
-              <span>PDF, images, Word, or Excel · click to upload</span>
-            </label>
-          }
-          @if (supportingDocuments().length) {
-            <ul class="attachment-list">
-              @for (document of supportingDocuments(); track document.id) {
-                <li class="attachment-item">
-                  <button type="button" class="attachment-open" (click)="openAttachment(document)">
-                    @if (document.isImage && documentUrl(document)) {
-                      <img [src]="documentUrl(document)!" [alt]="document.originalFilename || 'Attachment'" class="attachment-thumb" />
-                    } @else {
-                      <span class="attachment-file" aria-hidden="true">FILE</span>
-                    }
-                    <span>
-                      <strong>{{ document.originalFilename || 'Attachment' }}</strong>
-                      <span class="muted">{{ document.uploadedAt | date:'medium' }}</span>
-                    </span>
-                  </button>
-                  @if (isOpen) {
-                    <button type="button" class="btn-link-danger btn-sm" (click)="promptRemoveDocument(document)" [disabled]="saving">
-                      Remove
-                    </button>
-                  }
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="muted">No files attached.</p>
-          }
-        </section>
 
       </div>
 
@@ -761,48 +744,59 @@
             </div>
             <p class="calc-note">These amounts are what was recorded when the visit was completed.</p>
           } @else {
-            <p class="calculator-kicker">Estimate</p>
-            <h2>What insurance vs the patient pays</h2>
+            <p class="calculator-kicker">Estimate · {{ careSettingName() }}</p>
+            <h2>Who pays for this visit</h2>
             @if (!hasServices) {
-              <p class="empty-hint">Add a service to see the split before you talk to the patient.</p>
+              <p class="empty-hint">Add a service to see what insurance covers and what the patient pays.</p>
             } @else if (estimationLoading) {
               <app-loading-spinner message="Calculating coverage..." />
             } @else {
               <div class="calc-stats">
                 <div class="calc-stat">
                   <span>Visit total</span>
-                  <strong>{{ visitTotal | currency:'ETB':'symbol-narrow':'1.2-2' }}</strong>
+                  <strong>{{ formatEtb(visitTotal) }}</strong>
                 </div>
                 @if (hasInsuranceCoverage()) {
                   <div class="calc-stat insurance">
                     <span>Insurance pays</span>
-                    <strong>{{ insurancePays | currency:'ETB':'symbol-narrow':'1.2-2' }}</strong>
+                    <strong>{{ formatEtb(insurancePays) }}</strong>
                   </div>
                 }
                 <div class="calc-stat patient">
-                  <span>Patient out of pocket</span>
-                  <strong>{{ patientOwes | currency:'ETB':'symbol-narrow':'1.2-2' }}</strong>
+                  <span>Patient pays today</span>
+                  <strong>{{ formatEtb(patientOwes) }}</strong>
                 </div>
               </div>
+              @if (copayPercent() > 0) {
+                <p class="calc-note">For {{ careSettingName() }} care, the patient share is {{ copayPercent() }}%.</p>
+              }
               @if (
                 (treatment.preauthStatus === PreauthStatus.APPROVED
                   || treatment.preauthStatus === PreauthStatus.PARTIALLY_APPROVED)
                 && preauthApprovedDisplay() > 0.005
               ) {
-                <p class="calc-note">Includes the approved preauth amount of {{ preauthApprovedDisplay() | currency:'ETB':'symbol-narrow':'1.2-2' }}, even if remaining coverage is lower.</p>
+                <p class="calc-note">Includes the approved preauth amount of {{ formatEtb(preauthApprovedDisplay()) }}, even if remaining cover is lower.</p>
               }
               @if (patientOwes > 0) {
-                <p class="calc-note">Collect or explain {{ patientOwes | currency:'ETB':'symbol-narrow':'1.2-2' }} with the patient before completing.</p>
+                <p class="calc-note">Collect {{ formatEtb(patientOwes) }} from the patient before completing.</p>
               } @else {
-                <p class="calc-note">No out-of-pocket amount is expected for the current services.</p>
+                <p class="calc-note">No patient payment is expected for the current services.</p>
               }
               <button type="button" class="details-toggle" (click)="openEstimateBreakdown()">
                 View coverage breakdown
               </button>
             }
+            @if (claimBlockedPendingPreauth()) {
+              <p class="calc-note">
+                {{ careSettingName() }} requires preauthorization. Continue this visit, then request preauth. A claim cannot be sent until it is approved.
+              </p>
+            }
+            @if (isOpen && !isPreauthRequest() && hasServices && !requiredDocumentsReady()) {
+              <p class="calc-note">Attach {{ missingDocumentLabels().join(', ') }} before completing.</p>
+            }
             @if (canComplete()) {
               <button type="button" class="hero-cta calc-complete" (click)="openCompleteVisit()" [disabled]="saving">
-                Complete visit and send claim
+                {{ claimBlockedPendingPreauth() ? 'Complete visit' : 'Complete visit and send claim' }}
               </button>
             }
           }
@@ -816,10 +810,13 @@
     <div class="confirm-dialog wide" role="dialog" aria-modal="true" aria-labelledby="estimate-title">
       <div class="confirm-dialog-header split">
         <div>
-          <p class="calculator-kicker">Coverage estimate</p>
-          <h3 id="estimate-title">How we split this visit</h3>
+          <p class="calculator-kicker">{{ limitModelLabel() }}</p>
+          <h3 id="estimate-title">How this visit is paid</h3>
           <p class="estimate-subtitle">
-            {{ patientName() }} · {{ serviceCount }} {{ serviceCount === 1 ? 'service' : 'services' }}
+            {{ patientName() }} · {{ careSettingName() }} · {{ serviceCount }} {{ serviceCount === 1 ? 'service' : 'services' }}
+            @if (copayPercent() > 0) {
+              · Patient share {{ copayPercent() }}% for {{ careSettingName() }}
+            }
           </p>
         </div>
         <button type="button" class="estimate-close" (click)="closeEstimateBreakdown()" aria-label="Close">×</button>
@@ -833,17 +830,17 @@
             <div class="estimate-totals" [class.two]="!hasInsuranceCoverage()">
               <div>
                 <span>Visit total</span>
-                <strong>{{ visitTotal | currency:'ETB':'symbol-narrow':'1.2-2' }}</strong>
+                <strong>{{ formatEtb(visitTotal) }}</strong>
               </div>
               @if (hasInsuranceCoverage()) {
                 <div class="insurance">
-                  <span>Insurance pays {{ insuranceSharePct }}%</span>
-                  <strong>{{ insurancePays | currency:'ETB':'symbol-narrow':'1.2-2' }}</strong>
+                  <span>Insurance pays {{ insuranceSharePct }}% · {{ careSettingName() }}</span>
+                  <strong>{{ formatEtb(insurancePays) }}</strong>
                 </div>
               }
               <div class="patient">
-                <span>Patient pays {{ patientSharePct }}%</span>
-                <strong>{{ patientOwes | currency:'ETB':'symbol-narrow':'1.2-2' }}</strong>
+                <span>Patient pays {{ patientSharePct }}% · {{ careSettingName() }}</span>
+                <strong>{{ formatEtb(patientOwes) }}</strong>
               </div>
             </div>
             @if (hasInsuranceCoverage()) {
@@ -858,13 +855,23 @@
             <div class="remain-card">
               <div>
                 <span>Coverage remaining now</span>
-                <strong>{{ remainingNow | currency:'ETB':'symbol-narrow':'1.2-2' }}</strong>
+                <strong>{{ formatEtb(remainingNow) }}</strong>
               </div>
               <div>
                 <span>Left after this visit</span>
-                <strong>{{ remainingAfterVisit | currency:'ETB':'symbol-narrow':'1.2-2' }}</strong>
+                <strong>{{ formatEtb(remainingAfterVisit) }}</strong>
               </div>
             </div>
+            @if (estimation?.pools?.length) {
+              <div class="pool-breakdown">
+                @for (pool of estimation!.pools!; track pool.benefitName) {
+                  <div class="pool-row">
+                    <span>{{ pool.benefitName }}</span>
+                    <strong>{{ formatEtb(pool.remainingBefore) }} → {{ formatEtb(pool.remainingAfter) }}</strong>
+                  </div>
+                }
+              </div>
+            }
           }
 
           <button
@@ -912,7 +919,7 @@
                       <span class="cov" [class.yes]="split.coverageStatus === 'COVERED'" [class.partial]="split.coverageStatus === 'PARTIAL'" [class.no]="split.coverageStatus === 'NOT_COVERED' || split.coverageStatus === 'LIMIT_REACHED'">
                         {{ coverageLabel(split.coverageStatus) }}
                       </span>
-                      {{ split.total | currency:'ETB':'symbol-narrow':'1.2-2' }}
+                      {{ formatEtb(split.total) }}
                     </span>
                   </div>
                   @if (split.insurer > 0.005) {
@@ -920,8 +927,11 @@
                       <span class="mini-bar-ins" [style.width.%]="lineInsurerPct(item)"></span>
                     </div>
                     <div class="estimate-line-split">
-                      <span>Insurance {{ split.insurer | currency:'ETB':'symbol-narrow':'1.2-2' }}</span>
-                      <span>Patient {{ split.member | currency:'ETB':'symbol-narrow':'1.2-2' }}</span>
+                      <span>Insurance {{ formatEtb(split.insurer) }}</span>
+                      <span>Patient {{ formatEtb(split.member) }}</span>
+                      @if (split.benefitName) {
+                        <span>{{ split.benefitName }} left {{ formatEtb(split.remainingAfter) }}</span>
+                      }
                     </div>
                   }
                 </article>
@@ -1041,7 +1051,9 @@
               }
             </div>
           }
-          @if (treatment.preauthStatus === PreauthStatus.APPROVED) {
+          @if (claimBlockedPendingPreauth()) {
+            <p class="settle-note warn">{{ careSettingName() }} requires preauthorization. You cannot submit a claim until it is approved.</p>
+          } @else if (treatment.preauthStatus === PreauthStatus.APPROVED) {
             <p class="settle-note">Preauthorization is approved, so the insurer should be billed for this visit.</p>
           } @else if (insurancePays <= 0 && showWholeVisitClaim()) {
             <p class="settle-note warn">Coverage remaining is 0. Claim the whole visit only if this insurer still covers extras.</p>
@@ -1064,7 +1076,15 @@
         }
       </div>
       <div class="settle-footer">
-        @if (canCompleteWithoutClaim() && !showClaimFromInsurance()) {
+        @if (claimBlockedPendingPreauth()) {
+          <div class="claim-board">
+            <div class="claim-board-head">
+              <span>Claim blocked</span>
+              <strong>{{ 0 | currency:'ETB':'symbol-narrow':'1.2-2' }}</strong>
+            </div>
+            <p class="claim-board-copy">{{ careSettingName() }} requires preauthorization. You cannot submit a claim until it is approved.</p>
+          </div>
+        } @else if (canCompleteWithoutClaim() && !showClaimFromInsurance()) {
           <div class="claim-board optimal">
             <div class="claim-board-head">
               <span>No claim</span>
@@ -1099,7 +1119,7 @@
             Complete without a claim
           </button>
         }
-        @if (showClaimFromInsurance()) {
+        @if (showClaimFromInsurance() && !claimBlockedPendingPreauth()) {
           <button type="button" class="hero-cta" (click)="promptSendClaim()" [disabled]="saving || !settlementValid()">
             @if (saving) {
               Requesting...
@@ -1161,6 +1181,31 @@
           } @else {
             Yes, request {{ claimRequestedAmount() | currency:'ETB':'symbol-narrow':'1.2-2' }} from insurance
           }
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (showCareTypeConfirm && treatment && pendingCareSettingTypeId) {
+    <div class="confirm-backdrop" (click)="closeCareTypeConfirm()" aria-hidden="true"></div>
+    <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="care-type-title">
+      <div class="confirm-dialog-header">
+        <p class="calculator-kicker">Care type</p>
+        <h3 id="care-type-title">Switch to {{ careTypeName(pendingCareSettingTypeId) }}?</h3>
+      </div>
+      <div class="confirm-dialog-body">
+        <p>This visit is currently {{ careSettingName() }}. Changing care type updates coverage and preauthorization rules.</p>
+        @if (pendingCareTypeRequiresPreauth()) {
+          <p>
+            <strong>{{ careTypeName(pendingCareSettingTypeId) }} requires preauthorization.</strong>
+            You will not be able to submit a claim until that request is approved.
+          </p>
+        }
+      </div>
+      <div class="confirm-dialog-actions">
+        <button type="button" class="btn-secondary" (click)="closeCareTypeConfirm()" [disabled]="saving">Keep current</button>
+        <button type="button" class="hero-cta" (click)="confirmCareSettingChange()" [disabled]="saving">
+          Change care type
         </button>
       </div>
     </div>

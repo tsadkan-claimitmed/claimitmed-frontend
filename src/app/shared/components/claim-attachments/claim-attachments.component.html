@@ -31,9 +31,7 @@
       <div class="file-icon" aria-hidden="true">{{ isReceipt(attachment) ? '🧾' : '📄' }}</div>
     }
     <div class="attachment-meta">
-      @if (isReceipt(attachment)) {
-        <span class="receipt-badge">Receipt</span>
-      }
+      <span class="receipt-badge" [class]="documentKindClass(attachment)">{{ documentKindLabel(attachment) }}</span>
       <strong>{{ fileName(attachment) }}</strong>
       <div class="attachment-date">{{ attachment.uploadedAt | date:'medium' }}</div>
     </div>

@@ -52,10 +52,11 @@ export class ProviderClaimsComponent implements OnInit, OnDestroy {
   });
 
   readonly statusTabs: ClaimStatusTab[] = [
-    { status: ClaimStatus.UNDER_REVIEW, label: 'Pending Review' },
-    { status: ClaimStatus.APPROVED, label: 'Approved' },
-    { status: ClaimStatus.REJECTED, label: 'Rejected' },
+    { status: ClaimStatus.DRAFT, label: 'Drafts' },
     { status: ClaimStatus.NEED_INFO, label: 'Need Info' },
+    { status: ClaimStatus.REJECTED, label: 'Returned' },
+    { status: ClaimStatus.UNDER_REVIEW, label: 'Under Review' },
+    { status: ClaimStatus.APPROVED, label: 'Approved' },
     { status: ClaimStatus.PAID, label: 'Paid' },
   ];
 
@@ -75,7 +76,7 @@ export class ProviderClaimsComponent implements OnInit, OnDestroy {
   pendingSubmitClaim: Claim | null = null;
   submitAmountScope = ClaimAmountScope.INSURANCE_ONLY;
   specificAmount: number | null = null;
-  activeStatus = ClaimStatus.UNDER_REVIEW;
+  activeStatus = ClaimStatus.DRAFT;
   searchQuery = '';
   filterDateFrom = '';
   filterDateTo = '';

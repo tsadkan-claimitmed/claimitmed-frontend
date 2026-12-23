@@ -1,0 +1,204 @@
+<a routerLink="/portal/admin/insurers" class="back-link">← Insurers</a>
+
+@if (loading) {
+  <app-loading-spinner message="Loading insurer..." />
+} @else if (!insurer) {
+  <app-empty-state icon="⚠️" title="Insurer not found" [message]="errorMessage || 'This insurer could not be loaded.'" />
+} @else {
+  <div class="page-header detail-header">
+    <div class="identity">
+      @if (logoUrl()) {
+        <img [src]="logoUrl()!" alt="" class="insurer-logo" />
+      }
+      <div>
+        <p class="kicker">{{ insurer.companyCode }}</p>
+        <h1>{{ insurer.name }}</h1>
+        <p class="subtitle">{{ formatEnum(insurer.status) }} · {{ insurer.city || 'No city on file' }}</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      @if (!editing) {
+        <button type="button" class="btn-secondary" (click)="toggleStatus()">
+          {{ insurer.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}
+        </button>
+        <button type="button" class="btn-primary" (click)="startEdit()">Edit</button>
+      }
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-error">{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="alert alert-success">{{ successMessage }}</div>
+  }
+
+  <section class="card work-card">
+    <div class="card-kicker">Profile</div>
+    <h2>{{ editing ? 'Edit insurer' : 'Insurer details' }}</h2>
+    <form [formGroup]="form" (ngSubmit)="save()" class="detail-grid" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="insurer-code">Company code</label>
+        <input id="insurer-code" class="form-control" formControlName="companyCode" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="insurer-name">Company name</label>
+        <input id="insurer-name" class="form-control" formControlName="name" [class.is-invalid]="invalid('name')" />
+        @if (invalid('name')) {
+          <div class="form-error">Company name is required.</div>
+        }
+      </div>
+      <div class="form-group span-2">
+        <label class="form-label" for="insurer-street">Street address</label>
+        <input id="insurer-street" class="form-control" formControlName="streetAddress" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="insurer-city">City</label>
+        <input id="insurer-city" class="form-control" formControlName="city" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="insurer-state">State / region</label>
+        <input id="insurer-state" class="form-control" formControlName="state" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="insurer-email">Contact email</label>
+        <input id="insurer-email" class="form-control" type="email" formControlName="contactEmail" [class.is-invalid]="invalid('contactEmail')" />
+        @if (invalid('contactEmail')) {
+          <div class="form-error">Enter a valid email address.</div>
+        }
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="insurer-phone">Contact phone</label>
+        <input id="insurer-phone" class="form-control" type="tel" formControlName="contactPhone" [class.is-invalid]="invalid('contactPhone')" />
+        @if (invalid('contactPhone')) {
+          <div class="form-error">Enter a valid phone number, for example +251911234567.</div>
+        }
+      </div>
+      <div class="form-group span-2">
+        <label class="form-label">Logo</label>
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="onLogoSelected($event)" />
+        @if (uploadingLogo) {
+          <small class="muted">Uploading...</small>
+        }
+      </div>
+      @if (editing) {
+        <div class="form-actions span-2">
+          <button type="button" class="btn-secondary" (click)="cancelEdit()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="saving">{{ saving ? 'Saving…' : 'Save changes' }}</button>
+        </div>
+      }
+    </form>
+  </section>
+
+  <section class="card work-card">
+    <div class="section-head">
+      <div>
+        <div class="card-kicker">Network</div>
+        <h2>In-network providers</h2>
+        <p class="muted">Add facilities before agreeing prices with them.</p>
+      </div>
+      <button type="button" class="btn-primary btn-sm" (click)="toggleAddProviders()">
+        {{ showAddProviders ? 'Cancel' : 'Add providers' }}
+      </button>
+    </div>
+
+    @if (showAddProviders) {
+      <div class="add-providers">
+        <label class="form-label" for="network-search">Search providers</label>
+        <input id="network-search" type="search" class="form-control" placeholder="Search by name, code, or type" [(ngModel)]="providerSearch" />
+        @if (availableProviders.length === 0) {
+          <p class="muted">No available providers match this search, or all active providers are already linked.</p>
+        } @else {
+          <ul class="provider-picker">
+            @for (provider of availableProviders; track provider.id) {
+              <li>
+                <label>
+                  <input type="checkbox" [checked]="isProviderSelected(provider.id)" (change)="toggleProviderSelection(provider.id)" />
+                  <span>
+                    <strong>{{ provider.name || provider.providerCode }}</strong>
+                    <small>{{ provider.providerCode }} — {{ formatEnum(provider.providerType) }}</small>
+                  </span>
+                </label>
+              </li>
+            }
+          </ul>
+        }
+        <div class="form-actions">
+          <button type="button" class="btn-primary btn-sm" [disabled]="linkingNetwork || selectedProviderIds.size === 0" (click)="linkSelectedProviders()">
+            {{ linkingNetwork ? 'Linking…' : 'Link selected' }}
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (!networkLinks.length) {
+      <p class="muted">No providers are linked yet.</p>
+    } @else {
+      <ul class="network-list">
+        @for (link of networkLinks; track link.id) {
+          <li>
+            <div>
+              <strong>{{ link.providerName || link.providerCode }}</strong>
+              <small>{{ link.providerCode }} — {{ formatEnum(link.providerType) }}</small>
+            </div>
+            <div class="row-actions">
+              <span class="badge" [class.badge-approved]="link.status === 'ACTIVE'" [class.badge-draft]="link.status !== 'ACTIVE'">
+                {{ formatEnum(link.status) }}
+              </span>
+              <button type="button" class="btn-secondary btn-sm" (click)="toggleNetworkStatus(link)">
+                {{ link.status === 'ACTIVE' ? 'Unlink' : 'Reactivate' }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="card work-card">
+    <div class="section-head">
+      <div>
+        <div class="card-kicker">Pricing</div>
+        <h2>Agreed prices</h2>
+        <p class="muted">{{ fees.length }} {{ fees.length === 1 ? 'price' : 'prices' }} configured for this insurer.</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn-secondary btn-sm" [routerLink]="['/portal/admin/insurers', insurer.id, 'agreed-prices']">View all</a>
+        <button type="button" class="btn-primary btn-sm" (click)="addAgreedPrice()">Add agreed price</button>
+      </div>
+    </div>
+    @if (!fees.length) {
+      <p class="muted">No agreed prices yet. Add a provider, then set a service price.</p>
+    } @else {
+      <ul class="network-list">
+        @for (fee of fees.slice(0, 6); track fee.id) {
+          <li>
+            <div>
+              <strong>{{ fee.serviceName || fee.serviceCode }}</strong>
+              <small>{{ fee.providerName || fee.providerCode }} — {{ fee.agreedRate }} ETB</small>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="card work-card">
+    <div class="card-kicker">Banking</div>
+    <h2>Bank accounts</h2>
+    @if (!bankAccounts.length) {
+      <p class="muted">No bank accounts on file.</p>
+    } @else {
+      <ul class="network-list">
+        @for (account of bankAccounts; track account.id) {
+          <li>
+            <div>
+              <strong>{{ account.bankName }}</strong>
+              <small>{{ maskedAccount(account) }}{{ account.accountHolderName ? ' · ' + account.accountHolderName : '' }}</small>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}

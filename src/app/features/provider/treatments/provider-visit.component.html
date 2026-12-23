@@ -46,26 +46,30 @@
 
 @if (step === 'eligibility' && !loading) {
   <div class="card step-card">
-    <div class="card-header"><h3>Step 1: Check Eligibility</h3></div>
+    <div class="card-header"><h3>Step 1: Check eligibility</h3></div>
     <div class="card-body">
       <form [formGroup]="eligibilityForm" (ngSubmit)="checkEligibility()">
-        <div class="form-group">
-          <label class="form-label" for="nationalId">National ID</label>
-          <input id="nationalId" class="form-control" formControlName="nationalId" placeholder="Enter member national ID" />
+        <div class="lookup-grid">
+          <div class="form-group">
+            <label class="form-label" for="nationalId">National ID</label>
+            <input id="nationalId" class="form-control" formControlName="nationalId" placeholder="Enter member national ID" />
+          </div>
+          @if (!isPreauthRequest) {
+            <div class="form-group">
+              <label class="form-label" for="careSettingTypeId">Treatment type</label>
+              <select id="careSettingTypeId" class="form-control" formControlName="careSettingTypeId">
+                <option value="">Select type</option>
+                @for (type of careSettingTypes; track type.id) {
+                  <option [value]="type.id">{{ type.name }}</option>
+                }
+              </select>
+            </div>
+          }
         </div>
-        <div class="form-group">
-          <label class="form-label" for="careSettingTypeId">Treatment type</label>
-          <select id="careSettingTypeId" class="form-control" formControlName="careSettingTypeId">
-            <option value="">Select type</option>
-            @for (type of careSettingTypes; track type.id) {
-              <option [value]="type.id">{{ type.name }}</option>
-            }
-          </select>
-        </div>
-        <button type="submit" class="btn-primary" [disabled]="eligibilityForm.invalid">Check Eligibility</button>
+        <button type="submit" class="btn-primary" [disabled]="eligibilityForm.invalid">Check eligibility</button>
       </form>
 
-      @if (eligibility) {
+      @if (policies.length) {
         <div class="eligibility-identity">
           @if (memberPhotoUrl()) {
             <button type="button" class="photo-button" (click)="openPhotoViewer()">
@@ -75,36 +79,76 @@
             <span class="eligibility-photo-fallback" aria-hidden="true">{{ memberInitials() }}</span>
           }
           <div class="eligibility-identity-details">
-            <h4>{{ memberName() }}</h4>
-            <p>
-              Member # {{ eligibility.memberNumber }}
-              · {{ memberRoleLabel() }}
-              · {{ eligibility.status }}
-            </p>
-            <p>
-              @if (eligibility.eligible) {
-                <span class="eligible-yes">Eligible</span>
-              } @else {
-                <span class="eligible-no">Not eligible</span>
-              }
-              @if (eligibility.employerName) {
-                · {{ eligibility.employerName }}
-              }
+            <h4>{{ memberName() || (policies[0].firstName + ' ' + policies[0].lastName) }}</h4>
+            <p class="muted">
+              {{ policies.length === 1 ? '1 insurance plan found.' : policies.length + ' insurance plans found. Choose one.' }}
             </p>
           </div>
         </div>
-        @if (eligibility.eligible && eligibility.memberPayCopy) {
-          <div [class]="payBannerClass()" role="status">
-            <strong>{{ payBannerTitle() }}</strong>
-            <p>{{ eligibility.memberPayCopy }}</p>
-            @if (eligibility.memberSharePercent) {
-              <p class="pay-meta">Base pay {{ eligibility.memberSharePercent }}% · Credit cutoff {{ eligibility.creditCutoffPercent || '—' }}% · Used {{ eligibility.utilizationPercent == null ? '—' : (eligibility.utilizationPercent | number:'1.0-1') + '%' }}</p>
+
+        <div class="policy-card-grid" role="listbox" aria-label="Member policies">
+          @for (option of policies; track option.memberId) {
+            <button
+              type="button"
+              class="policy-card"
+              [class.selected]="isPolicySelected(option)"
+              [class.ineligible]="!option.eligible"
+              (click)="selectPolicy(option)"
+              role="option"
+              [attr.aria-selected]="isPolicySelected(option)"
+            >
+              <div class="policy-card-top">
+                <span class="insurer-name">{{ option.insuranceCompanyName || 'Insurer' }}</span>
+                <span class="policy-chip" [class.ok]="option.eligible" [class.bad]="!option.eligible">
+                  {{ option.eligible ? 'Eligible' : 'Not eligible' }}
+                </span>
+              </div>
+              <p class="policy-title">{{ option.policyName }}</p>
+              <p class="policy-meta">{{ option.policyNumber }} · {{ option.employerName || 'Employer' }}</p>
+              @if (option.eligible && option.memberSharePercent && !option.fullyUtilized && !option.reimbursementOnly) {
+                <p class="policy-copay">{{ selectedCareTypeName() }}: patient pays {{ formatPercent(option.memberSharePercent) }}</p>
+              } @else if (option.fullyUtilized) {
+                <p class="policy-copay">{{ selectedCareTypeName() }} cover is used up</p>
+              } @else if (option.reimbursementOnly) {
+                <p class="policy-copay">{{ selectedCareTypeName() }}: collect in full today</p>
+              }
+            </button>
+          }
+        </div>
+      }
+
+      @if (eligibility) {
+        <section class="decision-panel" aria-live="polite">
+          @if (eligibility.eligible) {
+            <div [class]="payBannerClass()" role="status">
+              <strong>{{ payTitle() }}</strong>
+              <p>{{ payBody() }}</p>
+            </div>
+            @if (!eligibility.fullyUtilized && !eligibility.reimbursementOnly && hasNearLimitCoverage()) {
+              <div class="status-card status-warn">
+                <strong>Some {{ selectedCareTypeName() }} benefits are running low</strong>
+                <p>See what’s left before you continue.</p>
+              </div>
             }
-          </div>
-        }
+          } @else {
+            <div class="status-card status-danger">
+              <strong>This insurance cannot be used today</strong>
+              @if (eligibility.ineligibilityReasons.length === 1) {
+                <p>{{ eligibility.ineligibilityReasons[0] }}</p>
+              } @else {
+                <ul>
+                  @for (reason of eligibility.ineligibilityReasons; track reason) {
+                    <li>{{ reason }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </section>
+
         <div class="actions">
-          <button type="button" class="btn-primary" [disabled]="!canContinueVisit()" (click)="continueToCoverage()">
-            Continue to Coverage
+          <button type="button" class="btn-primary" [disabled]="!canReviewCoverage()" (click)="continueToCoverage()">
+            See what’s left
           </button>
         </div>
       }
@@ -115,65 +159,65 @@
 @if (step === 'coverage' && eligibility && !loading) {
   <div class="card step-card">
     <div class="card-header">
-      <h3>Step 2: Coverage — {{ memberName() }}</h3>
+      <h3>Step 2: What’s left — {{ memberName() }}</h3>
     </div>
     <div class="card-body">
-      <div class="info-grid">
-        <div><strong>Member #:</strong> {{ eligibility.memberNumber }}</div>
-        <div><strong>Role:</strong> {{ memberRoleLabel() }}</div>
-        <div><strong>Status:</strong> {{ eligibility.status }}</div>
-        <div><strong>Employer:</strong> {{ eligibility.employerName || '—' }}@if (eligibility.employerCode) { ({{ eligibility.employerCode }}) }</div>
-        <div><strong>Policy:</strong> {{ eligibility.policyName }} ({{ eligibility.policyNumber }})</div>
-        <div><strong>Policy Status:</strong> {{ eligibility.policyStatus }}</div>
-        <div><strong>Network Type:</strong> {{ policyNetworkTypeLabel() }}</div>
-        <div><strong>Limit Model:</strong> {{ coverageLimitModelLabel() }}</div>
-        <div><strong>Eligible:</strong>
-          @if (eligibility.eligible) {
-            <span class="eligible-yes">Yes</span>
-          } @else {
-            <span class="eligible-no">No</span>
-          }
-        </div>
+      <div class="coverage-insurer">
+        <p class="insurer-name">{{ eligibility.insuranceCompanyName }}</p>
+        <p>{{ eligibility.policyName }} · {{ eligibility.employerName || '—' }}</p>
+        <p class="coverage-care-type">
+          {{ isPreauthRequest
+            ? 'Showing remaining cover for this member’s sex and relationship.'
+            : 'Showing remaining cover for ' + selectedCareTypeName() + ' care, this member’s sex, and relationship.' }}
+        </p>
+        @if (eligibility.eligible && eligibility.memberSharePercent && !eligibility.fullyUtilized && !eligibility.reimbursementOnly) {
+          <p class="coverage-copay">Patient share for {{ selectedCareTypeName() }}: {{ formatPercent(eligibility.memberSharePercent) }}</p>
+        }
       </div>
 
-      @if (eligibility.eligible && eligibility.memberPayCopy) {
-        <div [class]="payBannerClass()" role="status">
-          <strong>{{ payBannerTitle() }}</strong>
-          <p>{{ eligibility.memberPayCopy }}</p>
-        </div>
-      }
-
-      @if (!eligibility.eligible && eligibility.ineligibilityReasons.length) {
-        <div class="alert alert-error ineligibility-list" role="alert">
-          <strong>Cannot proceed with check-in:</strong>
-          <ul>
-            @for (reason of eligibility.ineligibilityReasons; track reason) {
-              <li>{{ reason }}</li>
-            }
-          </ul>
+      @if (!eligibility.eligible) {
+        <div class="status-card status-danger" role="alert">
+          <strong>This insurance cannot be used today</strong>
+          @if (eligibility.ineligibilityReasons.length === 1) {
+            <p>{{ eligibility.ineligibilityReasons[0] }}</p>
+          } @else {
+            <ul>
+              @for (reason of eligibility.ineligibilityReasons; track reason) {
+                <li>{{ reason }}</li>
+              }
+            </ul>
+          }
         </div>
       }
 
       @if (coverage.length) {
-        <h4>Coverage Balances</h4>
-        <div class="table-container">
-          <table class="data-table">
-            <thead><tr><th>Pool</th><th>Remaining</th><th>Annual Limit</th><th>Period</th></tr></thead>
-            <tbody>
-              @for (pool of coverage; track pool.poolId) {
-                <tr>
-                  <td>{{ pool.benefitName ?? 'Policy wallet' }}</td>
-                  <td>{{ pool.remainingAmount | currency:'ETB':'symbol-narrow':'1.0-0' }}</td>
-                  <td>{{ pool.annualLimit | currency:'ETB':'symbol-narrow':'1.0-0' }}</td>
-                  <td>{{ pool.benefitPeriodStart }} – {{ pool.benefitPeriodEnd }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+        <div class="cover-list">
+          @for (pool of coverage; track pool.poolId) {
+            <article class="cover-row" [attr.data-tone]="poolTone(pool)">
+              <div class="cover-row-top">
+                <div>
+                  <h4>{{ pool.benefitName ?? 'Overall policy cover' }}</h4>
+                  <p class="cover-caption">
+                    {{ formatEtb(poolUsed(pool)) }} used of {{ formatEtb(pool.annualLimit) }}
+                    @if (pool.benefitPeriodStart && pool.benefitPeriodEnd) {
+                      · {{ pool.benefitPeriodStart }} – {{ pool.benefitPeriodEnd }}
+                    }
+                  </p>
+                </div>
+                <div class="cover-left">
+                  <span class="cover-left-label">{{ poolStatusLabel(pool) }}</span>
+                  <strong>{{ formatEtb(pool.remainingAmount) }}</strong>
+                  <span class="cover-left-hint">left this period</span>
+                </div>
+              </div>
+              <div class="meter" role="progressbar" [attr.aria-valuenow]="poolUtilization(pool)" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="pool.benefitName ?? 'Overall policy cover'">
+                <span [style.width.%]="poolUtilization(pool)"></span>
+              </div>
+            </article>
+          }
         </div>
-        <p class="hint">Review remaining coverage with the patient. Services can be recorded after you continue the visit.</p>
       } @else if (eligibility.eligible) {
-        <p class="muted">No coverage pool data available.</p>
+        <p class="muted">This plan did not return remaining amounts for {{ selectedCareTypeName() }} care.</p>
       }
 
       <div class="actions">

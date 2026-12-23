@@ -15,7 +15,7 @@ export interface CrudColumn {
 export interface CrudField {
   key: string;
   label: string;
-  type?: 'text' | 'textarea' | 'select' | 'multiselect' | 'checkbox' | 'number' | 'email' | 'tel' | 'password';
+  type?: 'text' | 'textarea' | 'select' | 'multiselect' | 'checkbox' | 'number' | 'email' | 'tel' | 'password' | 'date';
   required?: boolean;
   placeholder?: string;
   options?: { value: string; label: string }[];
@@ -58,6 +58,7 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
   @Input() errorMessage = '';
   @Input() canUpdate = true;
   @Input() enableStatusToggle = false;
+  @Input() enableDelete = false;
   @Input() statusKey = 'status';
   @Input() activeStatusValue = 'ACTIVE';
   @Input() pageSize = 15;
@@ -74,11 +75,15 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
     }
   }
 
+  @Input() pageNavigation = false;
   @Output() create = new EventEmitter<Record<string, unknown>>();
   @Output() update = new EventEmitter<{ id: string; body: Record<string, unknown> }>();
   @Output() refresh = new EventEmitter<void>();
   @Output() toggleStatus = new EventEmitter<unknown>();
+  @Output() remove = new EventEmitter<unknown>();
   @Output() itemSelected = new EventEmitter<unknown | null>();
+  @Output() viewRequested = new EventEmitter<unknown>();
+  @Output() editRequested = new EventEmitter<unknown>();
 
   mode: PanelMode = 'empty';
   selectedItem: Record<string, unknown> | null = null;
@@ -94,6 +99,8 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
   confirmSave = false;
   confirmStatusToggle = false;
   pendingStatusItem: unknown | null = null;
+  confirmDelete = false;
+  pendingDeleteItem: unknown | null = null;
   private pendingUpdate: { id: string; body: Record<string, unknown> } | null = null;
   private lastSavedToken = 0;
   private conditionalFieldSubscription?: Subscription;
@@ -227,6 +234,10 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
   }
 
   viewItem(item: unknown): void {
+    if (this.pageNavigation) {
+      this.viewRequested.emit(item);
+      return;
+    }
     this.selectedItem = item as Record<string, unknown>;
     this.mode = 'view';
     this.errorMessage = '';
@@ -238,6 +249,10 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
   openEdit(item?: unknown): void {
     const record = (item ?? this.selectedItem) as Record<string, unknown>;
     if (!record) return;
+    if (this.pageNavigation) {
+      this.editRequested.emit(record);
+      return;
+    }
     this.selectedItem = record;
     this.mode = 'edit';
     this.buildForm(record);
@@ -389,6 +404,24 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
   cancelStatusConfirm(): void {
     this.confirmStatusToggle = false;
     this.pendingStatusItem = null;
+  }
+
+  requestDelete(item: unknown, event?: Event): void {
+    event?.stopPropagation();
+    this.pendingDeleteItem = item;
+    this.confirmDelete = true;
+  }
+
+  confirmDeleteItem(): void {
+    if (!this.pendingDeleteItem) return;
+    this.remove.emit(this.pendingDeleteItem);
+    this.confirmDelete = false;
+    this.pendingDeleteItem = null;
+  }
+
+  cancelDeleteConfirm(): void {
+    this.confirmDelete = false;
+    this.pendingDeleteItem = null;
   }
 
   itemDisplayName(item: unknown): string {
@@ -556,17 +589,37 @@ export class AdminEntityCrudComponent implements OnChanges, OnDestroy {
     return '';
   }
 
+  fieldError(field: CrudField): string {
+    const control = this.form.get(field.key);
+    if (!control?.errors) return `${field.label} is required.`;
+    if (control.errors['required'] || control.errors['minlength']) {
+      return `${field.label} is required.`;
+    }
+    if (control.errors['email']) {
+      return 'Enter a valid email address.';
+    }
+    if (control.errors['pattern'] && field.type === 'tel') {
+      return 'Enter a valid phone number, for example +251911234567.';
+    }
+    return `${field.label} is invalid.`;
+  }
+
   private validatorsFor(field: CrudField) {
-    if (!field.required) {
-      return [];
+    const validators = [];
+    if (field.required) {
+      if (field.type === 'multiselect') {
+        validators.push(Validators.minLength(1));
+      } else if (field.type !== 'checkbox') {
+        validators.push(Validators.required);
+      }
     }
-    if (field.type === 'multiselect') {
-      return [Validators.minLength(1)];
+    if (field.type === 'email') {
+      validators.push(Validators.email);
     }
-    if (field.type === 'checkbox') {
-      return [];
+    if (field.type === 'tel') {
+      validators.push(Validators.pattern(/^$|^\+?[0-9\s-]{7,20}$/));
     }
-    return [Validators.required];
+    return validators;
   }
 
   private buildForm(record: Record<string, unknown>): void {

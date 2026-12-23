@@ -5,7 +5,8 @@ import {
   CrudColumn,
   CrudField,
 } from '../../../shared/components/admin-entity-crud/admin-entity-crud.component';
-import { Benefit } from '../../../core/models';
+import { Benefit, CareSettingType } from '../../../core/models';
+import { ELIGIBLE_SEX_OPTIONS } from '../../../shared/constants/sex-options';
 
 @Component({
   selector: 'app-admin-benefits',
@@ -33,6 +34,7 @@ export class AdminBenefitsComponent implements OnInit {
   private readonly api = inject(AdminApiService);
 
   items: Benefit[] = [];
+  careTypes: CareSettingType[] = [];
   loading = true;
   saving = false;
   errorMessage = '';
@@ -41,23 +43,31 @@ export class AdminBenefitsComponent implements OnInit {
   readonly columns: CrudColumn[] = [
     { key: 'benefitCode', label: 'Code' },
     { key: 'name', label: 'Name' },
+    { key: 'eligibleSex', label: 'Eligible sex' },
+    { key: 'careTypeIds', label: 'Care types' },
     { key: 'description', label: 'Description' },
   ];
 
-  readonly fields: CrudField[] = [
-    { key: 'benefitCode', label: 'Benefit Code', required: true, placeholder: 'e.g. DENTAL-001', readonlyOnEdit: true },
-    { key: 'name', label: 'Name', required: true, placeholder: 'Dental Care' },
-    { key: 'description', label: 'Description', type: 'textarea' },
-  ];
+  fields: CrudField[] = [];
 
   ngOnInit(): void { this.load(); }
 
   load(): void {
     this.loading = true;
     this.errorMessage = '';
-    this.api.getBenefits().subscribe({
-      next: (items) => { this.items = items; this.loading = false; },
-      error: (err) => { this.errorMessage = err.userMessage ?? 'Failed to load benefits.'; this.loading = false; },
+    this.api.getCareSettingTypes().subscribe({
+      next: (types) => {
+        this.careTypes = types.filter((type) => type.active).sort((a, b) => a.sortOrder - b.sortOrder);
+        this.fields = this.buildFields();
+        this.api.getBenefits().subscribe({
+          next: (items) => { this.items = items; this.loading = false; },
+          error: (err) => { this.errorMessage = err.userMessage ?? 'Failed to load benefits.'; this.loading = false; },
+        });
+      },
+      error: (err) => {
+        this.errorMessage = err.userMessage ?? 'Failed to load care types.';
+        this.loading = false;
+      },
     });
   }
 
@@ -77,5 +87,32 @@ export class AdminBenefitsComponent implements OnInit {
       next: () => { this.saving = false; this.savedSuccessfully++; this.load(); },
       error: (err) => { this.errorMessage = err.userMessage ?? 'Failed to update benefit.'; this.saving = false; },
     });
+  }
+
+  private buildFields(): CrudField[] {
+    const careTypeNames = new Map(this.careTypes.map((type) => [type.id, type.name]));
+    return [
+      { key: 'benefitCode', label: 'Benefit Code', required: true, placeholder: 'e.g. DENTAL-001', readonlyOnEdit: true },
+      { key: 'name', label: 'Name', required: true, placeholder: 'Dental Care' },
+      {
+        key: 'eligibleSex',
+        label: 'Eligible sex',
+        type: 'select',
+        required: true,
+        options: ELIGIBLE_SEX_OPTIONS,
+      },
+      {
+        key: 'careTypeIds',
+        label: 'Care types',
+        type: 'multiselect',
+        required: true,
+        options: this.careTypes.map((type) => ({ value: type.id, label: type.name })),
+        format: (value) => {
+          if (!Array.isArray(value) || value.length === 0) return '—';
+          return value.map((id) => careTypeNames.get(String(id)) ?? String(id)).join(', ');
+        },
+      },
+      { key: 'description', label: 'Description', type: 'textarea' },
+    ];
   }
 }

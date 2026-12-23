@@ -126,6 +126,15 @@
                 <input type="date" [(ngModel)]="editProfile.dateOfBirth" name="profileDob" required />
               </label>
               <label>
+                <span>Sex</span>
+                <select [(ngModel)]="editProfile.sex" name="profileSex">
+                  <option value="">Select…</option>
+                  @for (opt of sexOptions; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
                 <span>Email</span>
                 <input type="email" [(ngModel)]="editProfile.email" name="profileEmail" required />
               </label>
@@ -156,6 +165,7 @@
             <div><dt>Full Name</dt><dd>{{ employeeName() }}</dd></div>
             <div><dt>National ID</dt><dd>{{ detail.employee.nationalId || '—' }}</dd></div>
             <div><dt>Date of Birth</dt><dd>{{ detail.employee.dateOfBirth ? (detail.employee.dateOfBirth | date:'mediumDate') : '—' }}</dd></div>
+            <div><dt>Sex</dt><dd>{{ detail.employee.sex || '—' }}</dd></div>
             <div><dt>Email</dt><dd>{{ detail.employee.email || '—' }}</dd></div>
             <div><dt>Phone</dt><dd>{{ detail.employee.phone || '—' }}</dd></div>
             <div><dt>Added On</dt><dd>{{ detail.employee.createdAt ? (detail.employee.createdAt | date:'mediumDate') : '—' }}</dd></div>
@@ -238,6 +248,15 @@
               <span>Date of Birth</span>
               <input type="date" [(ngModel)]="newDependent.dateOfBirth" name="depDob" required />
             </label>
+            <label>
+              <span>Sex</span>
+              <select [(ngModel)]="newDependent.sex" name="depSex">
+                <option value="">Select…</option>
+                @for (opt of sexOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </label>
           </div>
           <div class="form-actions">
             <button type="submit" class="btn-primary btn-sm" [disabled]="savingDependent">
@@ -274,6 +293,15 @@
             <label>
               <span>Date of Birth</span>
               <input type="date" [(ngModel)]="editDependent.dateOfBirth" name="editDepDob" required />
+            </label>
+            <label>
+              <span>Sex</span>
+              <select [(ngModel)]="editDependent.sex" name="editDepSex">
+                <option value="">Select…</option>
+                @for (opt of sexOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
             </label>
           </div>
           <div class="form-actions">

@@ -1,0 +1,125 @@
+@use 'styles/variables' as *;
+@use 'styles/crud-actions';
+
+.back-link {
+  display: inline-block;
+  margin-bottom: $spacing-md;
+  color: $color-primary-700;
+  text-decoration: none;
+  font-size: $font-size-sm;
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-lg;
+  align-items: flex-start;
+}
+
+.identity {
+  display: flex;
+  gap: $spacing-md;
+  align-items: center;
+}
+
+.insurer-logo {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  border: 1px solid $color-gray-200;
+  border-radius: $radius-md;
+  background: $color-white;
+  padding: 6px;
+}
+
+.kicker {
+  margin: 0 0 4px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: $font-size-xs;
+  color: $color-primary-700;
+}
+
+.header-actions,
+.form-actions,
+.section-head,
+.row-actions {
+  display: flex;
+  gap: $spacing-sm;
+  align-items: center;
+}
+
+.section-head {
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: $spacing-md;
+}
+
+.work-card {
+  margin-bottom: $spacing-lg;
+  padding: $spacing-xl;
+}
+
+.card-kicker {
+  margin: 0 0 4px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: $font-size-xs;
+  color: $color-gray-500;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-md;
+}
+
+.span-2 { grid-column: 1 / -1; }
+
+.muted {
+  color: $color-gray-500;
+  font-size: $font-size-sm;
+}
+
+.network-list,
+.provider-picker {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: $spacing-sm;
+}
+
+.network-list li,
+.provider-picker li label {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid $color-gray-200;
+  border-radius: $radius-md;
+  background: $color-gray-50;
+}
+
+.provider-picker li label {
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.network-list small,
+.provider-picker small {
+  display: block;
+  color: $color-gray-500;
+  font-size: $font-size-xs;
+}
+
+.add-providers {
+  display: grid;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-lg;
+}
+
+@media (max-width: 720px) {
+  .detail-grid { grid-template-columns: 1fr; }
+  .span-2 { grid-column: auto; }
+}

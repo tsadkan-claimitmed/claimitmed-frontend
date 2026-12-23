@@ -14,7 +14,7 @@ import { CareSettingType } from '../../../core/models';
   template: `
     <app-admin-entity-crud
       title="Care types"
-      subtitle="Inpatient, outpatient, and other visit types used on policies and check-in"
+      subtitle="Visit types used on policies and check-in. Seeded defaults are Inpatient and Outpatient."
       createButtonLabel="Create care type"
       [columns]="columns"
       [fields]="fields"
@@ -23,16 +23,20 @@ import { CareSettingType } from '../../../core/models';
       [saving]="saving"
       [errorMessage]="errorMessage"
       [savedSuccessfully]="savedSuccessfully"
+      [enableStatusToggle]="true"
+      [enableDelete]="true"
       (refresh)="load()"
       (create)="onCreate($event)"
       (update)="onUpdate($event)"
+      (toggleStatus)="onToggleStatus($event)"
+      (remove)="onRemove($event)"
     />
   `,
 })
 export class AdminCareSettingsComponent implements OnInit {
   private readonly api = inject(AdminApiService);
 
-  items: CareSettingType[] = [];
+  items: Array<CareSettingType & { status: string }> = [];
   loading = true;
   saving = false;
   errorMessage = '';
@@ -42,7 +46,7 @@ export class AdminCareSettingsComponent implements OnInit {
     { key: 'code', label: 'Code' },
     { key: 'name', label: 'Name' },
     { key: 'sortOrder', label: 'Sort' },
-    { key: 'active', label: 'Active' },
+    { key: 'status', label: 'Status' },
   ];
 
   readonly fields: CrudField[] = [
@@ -61,7 +65,7 @@ export class AdminCareSettingsComponent implements OnInit {
     this.errorMessage = '';
     this.api.getCareSettingTypes().subscribe({
       next: (items) => {
-        this.items = items;
+        this.items = items.map((item) => ({ ...item, status: item.active ? 'ACTIVE' : 'INACTIVE' }));
         this.loading = false;
       },
       error: (err) => {
@@ -99,6 +103,26 @@ export class AdminCareSettingsComponent implements OnInit {
       error: (err) => {
         this.errorMessage = err.userMessage ?? 'Failed to update care type.';
         this.saving = false;
+      },
+    });
+  }
+
+  onToggleStatus(item: unknown): void {
+    const type = item as CareSettingType;
+    this.api.updateCareSettingType(type.id, { active: !type.active }).subscribe({
+      next: () => this.load(),
+      error: (err) => {
+        this.errorMessage = err.userMessage ?? 'Failed to update care type status.';
+      },
+    });
+  }
+
+  onRemove(item: unknown): void {
+    const type = item as CareSettingType;
+    this.api.deleteCareSettingType(type.id).subscribe({
+      next: () => this.load(),
+      error: (err) => {
+        this.errorMessage = err.userMessage ?? 'Failed to remove care type.';
       },
     });
   }

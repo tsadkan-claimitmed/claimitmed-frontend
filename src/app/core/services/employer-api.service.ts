@@ -69,6 +69,7 @@ export class EmployerApiService {
     lastName: string;
     nationalId: string;
     dateOfBirth: string;
+    sex?: string;
     email: string;
     phone: string;
   }): Observable<EmployerEmployee> {
@@ -85,6 +86,7 @@ export class EmployerApiService {
       lastName: string;
       nationalId: string;
       dateOfBirth: string;
+      sex?: string;
       email: string;
       phone: string;
     },
@@ -129,6 +131,7 @@ export class EmployerApiService {
       relationshipType: string;
       nationalId: string;
       dateOfBirth: string;
+      sex?: string;
     },
   ): Observable<EmployerEmployeeDependent> {
     return this.http.post<EmployerEmployeeDependent>(
@@ -147,6 +150,7 @@ export class EmployerApiService {
       relationshipType: string;
       nationalId: string;
       dateOfBirth: string;
+      sex?: string;
     },
   ): Observable<EmployerEmployeeDependent> {
     return this.http.patch<EmployerEmployeeDependent>(

@@ -151,7 +151,13 @@
 
       <section class="card detail-section">
         <h2>Cover</h2>
-        <p class="section-note">Tick every benefit on this contract. At least one is required; selected benefits need a cap greater than zero.</p>
+        <p class="section-note">
+          @if (isWalletPolicy()) {
+            Tick every benefit included in this wallet. At least one is required. Money is limited by the policy wallet, not per benefit.
+          } @else {
+            Tick every benefit on this contract. At least one is required; selected benefits need a cap greater than zero.
+          }
+        </p>
         @if ((policy.modules ?? []).length === 0 && !portalConfig.canEditPolicy) {
           <p class="muted">No cover modules on this policy.</p>
         }
@@ -169,7 +175,7 @@
                 />
                 {{ benefit.name }}
               </label>
-              @if (isBenefitSelected(benefit.id)) {
+              @if (!isWalletPolicy() && isBenefitSelected(benefit.id)) {
                 <div>
                   <input
                     type="number"
@@ -196,7 +202,13 @@
             @for (module of policy.modules ?? []; track module.id) {
               <div>
                 <dt>{{ module.benefitName }}</dt>
-                <dd>{{ module.annualLimit | currency:'ETB':'symbol':'1.0-0' }}</dd>
+                <dd>
+                  @if (isWalletPolicy()) {
+                    Included
+                  } @else {
+                    {{ module.annualLimit | currency:'ETB':'symbol':'1.0-0' }}
+                  }
+                </dd>
               </div>
             }
           </dl>
@@ -481,7 +493,18 @@
               />
               <span class="pick-copy">
                 <strong>{{ service.serviceName }}</strong>
-                <span class="muted">{{ service.serviceCode }}{{ service.category ? ' · ' + service.category : '' }}</span>
+                @if (isPrescription(service)) {
+                  <dl class="rx-meta">
+                    @for (row of prescriptionRows(service); track row.label) {
+                      <div class="rx-row">
+                        <dt>{{ row.label }}</dt>
+                        <dd>{{ row.value }}</dd>
+                      </div>
+                    }
+                  </dl>
+                } @else {
+                  <span class="muted">{{ service.serviceCode }}{{ service.category ? ' · ' + service.category : '' }}</span>
+                }
               </span>
               @if (isAddServiceSelected(service.id)) {
                 <span class="pick-preauth" (click)="$event.stopPropagation()">
