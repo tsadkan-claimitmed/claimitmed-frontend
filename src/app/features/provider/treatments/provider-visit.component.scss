@@ -5,6 +5,36 @@
   padding-left: $spacing-lg;
 }
 
+.verification-details {
+  margin-top: $spacing-md;
+  font-size: $font-size-sm;
+  color: $color-gray-700;
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+}
+
+.verification-list {
+  list-style: none;
+  margin: $spacing-sm 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+
+  li {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: $radius-md;
+    background: $color-gray-50;
+  }
+
+  .ok strong { color: $color-success; }
+  .bad strong { color: $color-error; }
+}
+
 .eligible-yes {
   color: $color-success;
   font-weight: 600;

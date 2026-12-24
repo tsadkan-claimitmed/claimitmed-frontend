@@ -151,6 +151,19 @@
               }
             </div>
           }
+          @if (verificationChecks().length) {
+            <details class="verification-details">
+              <summary>What we checked</summary>
+              <ul class="verification-list">
+                @for (check of verificationChecks(); track check.code) {
+                  <li [class.ok]="check.passed" [class.bad]="!check.passed">
+                    <strong>{{ check.passed ? 'Pass' : 'Fail' }} · {{ check.label }}</strong>
+                    <span>{{ check.detail }}</span>
+                  </li>
+                }
+              </ul>
+            </details>
+          }
         </section>
 
         <div class="actions">

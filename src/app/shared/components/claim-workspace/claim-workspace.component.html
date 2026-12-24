@@ -3,11 +3,60 @@
 
   @if (errorMessage) { <div class="alert alert-error">{{ errorMessage }}</div> }
   @if (successMessage) { <div class="alert alert-success">{{ successMessage }}</div> }
-  @if (infoRequests().length && claim.status === ClaimStatus.NEED_INFO) {
-    <div class="alert alert-warning" role="status">
-      <strong>More information is needed.</strong>
-      {{ infoRequests()[0].reason || 'The reviewer asked for supporting details.' }}
-    </div>
+  @if (showActionCard()) {
+    <aside
+      class="action-note-card"
+      [class.need-info]="claim.status === ClaimStatus.NEED_INFO"
+      [class.rejected]="claim.status === ClaimStatus.REJECTED"
+      role="status"
+    >
+      <p class="action-note-kicker">{{ actionCardKicker() }}</p>
+      <h2>{{ actionCardTitle() }}</h2>
+      @if (latestActionNote(); as note) {
+        <p class="action-note-text">{{ note.text }}</p>
+        <p class="muted">
+          {{ note.createdAt | date:'medium' }}
+          · {{ note.source === 'provider' ? 'From provider' : 'From insurance' }}
+        </p>
+      } @else if (claim.status === ClaimStatus.NEED_INFO) {
+        <p class="action-note-text">The reviewer asked for supporting details before this claim can continue.</p>
+      }
+      @if (canResubmit) {
+        <div class="action-note-resubmit">
+          <p class="muted">Attach supporting files and an optional note, then send this claim back for review.</p>
+          <div class="form-group">
+            <label class="form-label" for="resubmit-files">Files</label>
+            <input id="resubmit-files" type="file" class="form-control" [accept]="acceptFiles" multiple (change)="filesSelected.emit($event)" />
+            @if (selectedFiles.length) {
+              <ul class="selected-files">
+                @for (file of selectedFiles; track file.name + file.size; let i = $index) {
+                  <li>
+                    <span>{{ file.name }}</span>
+                    <button type="button" class="btn-secondary btn-sm" (click)="removeSelectedFile.emit(i)">Remove</button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="resubmit-comments">Note (optional)</label>
+            <textarea id="resubmit-comments" class="form-control" rows="3" [ngModel]="resubmitComments" (ngModelChange)="onResubmitComments($event)"></textarea>
+          </div>
+        </div>
+      }
+      <div class="action-note-actions">
+        @if (canResubmit) {
+          <button type="button" class="btn-primary" (click)="resubmit.emit()" [disabled]="actionLoading">
+            Resubmit for review
+          </button>
+        }
+        @if (canAppeal) {
+          <button type="button" class="btn-secondary" (click)="showAppealForm()" [disabled]="actionLoading">
+            Appeal
+          </button>
+        }
+      </div>
+    </aside>
   }
   @if (claim.status === ClaimStatus.RETURNED_TO_OFFICER && latestReturnNote()) {
     <aside class="return-note-banner" role="status">
@@ -15,12 +64,6 @@
       <h2>Read this before approving again</h2>
       <p>{{ latestReturnNote() }}</p>
     </aside>
-  }
-  @if (claim.status === ClaimStatus.REJECTED) {
-    <div class="alert alert-error" role="alert">
-      <strong>This claim was rejected.</strong>
-      @if (rejectionReasons()[0].reason) { {{ rejectionReasons()[0].reason }} }
-    </div>
   }
   @if (claimVarianceReason()) {
     <div class="alert alert-error variance-note" role="alert">
@@ -362,13 +405,18 @@
         />
       </section>
 
-      @if (claimNotes().length) {
+      @if (historicalNotes().length) {
         <section class="card work-card notes-board">
-          <div class="card-kicker">Notes</div>
-          <h2>Written on this claim</h2>
+          <div class="card-kicker">Earlier notes</div>
+          <h2>Previous messages</h2>
+          <p class="muted">These are older notes. The current request is in the action card above.</p>
           <ul class="claim-notes">
-            @for (note of claimNotes(); track note.id) {
-              <li [class.provider]="note.source === 'provider'" [class.insurance]="note.source === 'insurance'">
+            @for (note of historicalNotes(); track note.id) {
+              <li
+                [class.provider]="note.source === 'provider'"
+                [class.insurance]="note.source === 'insurance' && !isNeedInfoNote(note)"
+                [class.need-info]="isNeedInfoNote(note)"
+              >
                 <span class="note-source">{{ note.source === 'provider' ? 'Written from provider' : 'Written from insurance' }}</span>
                 <p>{{ note.text }}</p>
                 <div class="muted">{{ note.createdAt | date:'medium' }}</div>
@@ -378,48 +426,7 @@
         </section>
       }
 
-      @if (infoRequests().length) {
-        <section class="card work-card info-section">
-          <h2>Information requested</h2>
-          <ul class="note-list">
-            @for (request of infoRequests(); track request.id) {
-              <li>
-                <div class="muted">{{ request.createdAt | date:'medium' }}</div>
-                @if (request.reason) { <strong>{{ request.reason }}</strong> }
-                @if (request.comments) { <p>{{ request.comments }}</p> }
-              </li>
-            }
-          </ul>
-        </section>
-      }
-
-      @if (canResubmit) {
-        <section class="card work-card">
-          <h2>Send back for review</h2>
-          <p class="muted">Attach supporting files and an optional note.</p>
-          <div class="form-group">
-            <label class="form-label" for="resubmit-files">Files</label>
-            <input id="resubmit-files" type="file" class="form-control" [accept]="acceptFiles" multiple (change)="filesSelected.emit($event)" />
-            @if (selectedFiles.length) {
-              <ul class="selected-files">
-                @for (file of selectedFiles; track file.name + file.size; let i = $index) {
-                  <li>
-                    <span>{{ file.name }}</span>
-                    <button type="button" class="btn-secondary btn-sm" (click)="removeSelectedFile.emit(i)">Remove</button>
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="resubmit-comments">Note (optional)</label>
-            <textarea id="resubmit-comments" class="form-control" rows="3" [ngModel]="resubmitComments" (ngModelChange)="onResubmitComments($event)"></textarea>
-          </div>
-          <button type="button" class="btn-primary" (click)="resubmit.emit()" [disabled]="actionLoading">Resubmit for review</button>
-        </section>
-      }
-
-      @if (rejectionReasons().length) {
+      @if (rejectionReasons().length && claim.status !== ClaimStatus.REJECTED) {
         <section class="card work-card rejection-section">
           <h2>Rejection reasons</h2>
           <ul class="note-list">

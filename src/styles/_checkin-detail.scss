@@ -884,7 +884,7 @@ button.receipt-ref {
 }
 .pool-breakdown {
   display: grid;
-  gap: 0.4rem;
+  gap: $spacing-sm;
   margin-top: $spacing-md;
 }
 .pool-row {
@@ -894,6 +894,40 @@ button.receipt-ref {
   font-size: $font-size-sm;
   color: #0f172a;
   strong { font-variant-numeric: tabular-nums; }
+}
+.pool-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid $color-gray-200;
+  border-radius: $radius-md;
+  background: $color-white;
+
+  h4 {
+    margin: 0;
+    font-size: $font-size-sm;
+    color: #0f172a;
+  }
+}
+.pool-used {
+  margin: 0;
+  font-size: $font-size-sm;
+  color: $color-gray-600;
+}
+.pool-remain {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-sm;
+
+  span {
+    display: block;
+    font-size: 0.72rem;
+    color: $color-gray-500;
+  }
+  strong {
+    font-size: $font-size-sm;
+    font-variant-numeric: tabular-nums;
+  }
 }
 .calc-stats strong, .estimate-totals strong, .remain-card strong, .cover-figures dd {
   color: #0f172a;

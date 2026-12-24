@@ -95,12 +95,12 @@ export class ProviderTreatmentDetailComponent implements OnInit {
   pendingRemoveDocument: TreatmentDocument | null = null;
   extraPanel: 'timeline' = 'timeline';
   careSettingTypes: CareSettingType[] = [];
-  readonly documentSlots: { type: DocumentType; label: string; hint: string; required: boolean }[] = [
-    { type: DocumentType.MEDICAL_CERTIFICATE, label: 'Medical certificate', hint: 'Required', required: true },
-    { type: DocumentType.PRESCRIPTION, label: 'Prescription', hint: 'Optional', required: false },
-    { type: DocumentType.INVOICE, label: 'Invoice', hint: 'Required', required: true },
-    { type: DocumentType.RECEIPT, label: 'Receipt', hint: 'Required', required: true },
-    { type: DocumentType.SUPPORTING, label: 'Other documents', hint: 'Optional', required: false },
+  readonly documentSlots: { type: DocumentType; label: string; hint: string; required: boolean; accept: string }[] = [
+    { type: DocumentType.MEDICAL_CERTIFICATE, label: 'Medical certificate', hint: 'Required · PDF or image', required: true, accept: '.pdf,image/png,image/jpeg,image/webp,image/gif' },
+    { type: DocumentType.PRESCRIPTION, label: 'Prescription', hint: 'Optional · PDF or image', required: false, accept: '.pdf,image/png,image/jpeg,image/webp,image/gif' },
+    { type: DocumentType.INVOICE, label: 'Invoice', hint: 'Required · PDF or image', required: true, accept: '.pdf,image/png,image/jpeg,image/webp,image/gif' },
+    { type: DocumentType.RECEIPT, label: 'Receipt', hint: 'Required · PDF or image', required: true, accept: '.pdf,image/png,image/jpeg,image/webp,image/gif' },
+    { type: DocumentType.SUPPORTING, label: 'Other documents', hint: 'Optional · PDF, image, Word, or text', required: false, accept: '.pdf,.txt,.doc,.docx,image/png,image/jpeg,image/webp,image/gif' },
   ];
   careTypeSelectKey = 0;
   showMoreDetails = false;
@@ -151,6 +151,7 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     this.api.listCareSettingTypes().subscribe({
       next: (types) => {
         this.careSettingTypes = types.filter((type) => type.active).sort((a, b) => a.sortOrder - b.sortOrder);
+        this.careTypeSelectKey += 1;
       },
     });
   }
@@ -1146,6 +1147,11 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     const files = input.files ? Array.from(input.files) : [];
     input.value = '';
     if (!this.treatment || files.length === 0) return;
+    const rejected = files.find((file) => !this.isAllowedVisitFile(file, documentType));
+    if (rejected) {
+      this.errorMessage = this.visitFileRuleMessage(documentType);
+      return;
+    }
     this.saving = true;
     this.errorMessage = '';
     this.api.uploadTreatmentDocuments(this.treatment.id, files, documentType).subscribe({
@@ -1158,6 +1164,40 @@ export class ProviderTreatmentDetailComponent implements OnInit {
         this.saving = false;
       },
     });
+  }
+
+  slotAccept(type: DocumentType): string {
+    return this.documentSlots.find((slot) => slot.type === type)?.accept ?? '';
+  }
+
+  private isClinicalVisitFile(documentType: DocumentType): boolean {
+    return documentType === DocumentType.MEDICAL_CERTIFICATE
+      || documentType === DocumentType.MEDICAL_REPORT
+      || documentType === DocumentType.PRESCRIPTION
+      || documentType === DocumentType.INVOICE
+      || documentType === DocumentType.RECEIPT;
+  }
+
+  private isAllowedVisitFile(file: File, documentType: DocumentType): boolean {
+    const name = file.name.toLowerCase();
+    const type = (file.type || '').toLowerCase();
+    const isImage = type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/.test(name);
+    const isPdf = type === 'application/pdf' || name.endsWith('.pdf');
+    if (this.isClinicalVisitFile(documentType)) {
+      return isImage || isPdf;
+    }
+    const isText = type === 'text/plain' || name.endsWith('.txt');
+    const isWord = type.includes('word')
+      || name.endsWith('.doc')
+      || name.endsWith('.docx');
+    return isImage || isPdf || isText || isWord;
+  }
+
+  private visitFileRuleMessage(documentType: DocumentType): string {
+    if (this.isClinicalVisitFile(documentType)) {
+      return 'Medical certificate, prescription, invoice, and receipt must be a PDF or image.';
+    }
+    return 'Other documents must be a PDF, image, Word file, or text file.';
   }
 
   documentsForSlot(type: DocumentType): TreatmentDocument[] {
@@ -1180,6 +1220,10 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     return this.documentSlots
       .filter((slot) => slot.required && this.documentsForSlot(slot.type).length === 0)
       .map((slot) => slot.label);
+  }
+
+  poolSpend(pool: { remainingBefore: number | string; remainingAfter: number | string }): number {
+    return Math.max(0, Number(pool.remainingBefore) - Number(pool.remainingAfter));
   }
 
   formatEtb(value: number | string | null | undefined): string {
@@ -1687,6 +1731,7 @@ export class ProviderTreatmentDetailComponent implements OnInit {
     this.api.getTreatment(id).subscribe({
       next: (treatment) => {
         this.treatment = treatment;
+        this.careTypeSelectKey += 1;
         this.refreshQrSafeUrl();
         this.visitForm.patchValue({
           treatingPhysician: treatment.treatingPhysician ?? '',

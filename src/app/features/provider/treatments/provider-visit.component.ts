@@ -119,14 +119,28 @@ export class ProviderVisitComponent implements OnInit {
     this.loading = true;
     this.errorMessage = '';
     this.openCheckinId = null;
+    const careSettingTypeId = this.isPreauthRequest
+      ? (this.eligibility.careSettingTypeId || this.eligibilityForm.getRawValue().careSettingTypeId || '')
+      : (this.eligibilityForm.getRawValue().careSettingTypeId || '');
+    if (!this.isPreauthRequest && !careSettingTypeId) {
+      this.errorMessage = 'Select a care type before starting this visit.';
+      this.loading = false;
+      return;
+    }
+    if (
+      !this.isPreauthRequest
+      && this.eligibility.careSettingTypeId
+      && careSettingTypeId !== this.eligibility.careSettingTypeId
+    ) {
+      this.errorMessage = 'Care type changed. Check eligibility again before starting the visit.';
+      this.loading = false;
+      return;
+    }
     this.api.createTreatment({
       memberId: this.eligibility.memberId,
       treatmentDate: new Date().toISOString().slice(0, 10),
       purpose: this.isPreauthRequest ? TreatmentCasePurpose.PREAUTH : TreatmentCasePurpose.VISIT,
-      careSettingTypeId: this.eligibility.careSettingTypeId
-        || this.eligibilityForm.getRawValue().careSettingTypeId
-        || this.careSettingTypes[0]?.id
-        || '',
+      careSettingTypeId,
     }).subscribe({
       next: (treatment) => {
         const base = this.isPreauthRequest ? '/portal/provider/preauth' : '/portal/provider/treatments';
@@ -212,11 +226,15 @@ export class ProviderVisitComponent implements OnInit {
   }
 
   selectedCareTypeName(): string {
-    const id = this.eligibility?.careSettingTypeId
-      || this.eligibilityForm.getRawValue().careSettingTypeId;
+    const id = this.eligibilityForm.getRawValue().careSettingTypeId
+      || this.eligibility?.careSettingTypeId;
     return this.careSettingTypes.find((type) => type.id === id)?.name
       || this.eligibility?.careSettingName
       || 'this care type';
+  }
+
+  verificationChecks(): { code: string; label: string; passed: boolean; detail: string }[] {
+    return this.eligibility?.verificationChecks ?? [];
   }
 
   payTitle(): string {

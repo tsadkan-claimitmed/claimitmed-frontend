@@ -448,6 +448,7 @@ export interface EligibilityPolicyOption {
   photoUrl?: string | null;
   eligible: boolean;
   ineligibilityReasons: string[];
+  verificationChecks?: { code: string; label: string; passed: boolean; detail: string }[];
   cashlessAllowed?: boolean;
   reimbursementOnly?: boolean;
   fullyUtilized?: boolean;

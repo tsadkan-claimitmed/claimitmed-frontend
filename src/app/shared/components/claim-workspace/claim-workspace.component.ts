@@ -235,12 +235,68 @@ export class ClaimWorkspaceComponent {
   }
 
   infoRequests() {
-    return (this.claim.decisions ?? []).filter((decision) => decision.decision === 'NEED_INFO');
+    return [...(this.claim.decisions ?? [])]
+      .filter((decision) => decision.decision === 'NEED_INFO')
+      .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt));
   }
 
   latestReturnNote(): string | null {
-    const notes = this.claimNotes().filter((note) => note.kind === 'RETURN_TO_OFFICER');
+    const notes = this.sortedClaimNotes().filter((note) => note.kind === 'RETURN_TO_OFFICER');
     return notes[0]?.text ?? null;
+  }
+
+  showActionCard(): boolean {
+    return this.claim.status === ClaimStatus.NEED_INFO || this.claim.status === ClaimStatus.REJECTED;
+  }
+
+  actionCardKicker(): string {
+    return this.claim.status === ClaimStatus.NEED_INFO ? 'Action needed' : 'Claim rejected';
+  }
+
+  actionCardTitle(): string {
+    if (this.claim.status === ClaimStatus.NEED_INFO) return 'More information is needed';
+    return 'This claim was rejected';
+  }
+
+  sortedClaimNotes(): Array<{ id: string; source: 'provider' | 'insurance'; text: string; createdAt: string; kind: string }> {
+    return [...this.claimNotes()].sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt));
+  }
+
+  latestActionNote(): { id: string; source: 'provider' | 'insurance'; text: string; createdAt: string; kind: string } | null {
+    const notes = this.sortedClaimNotes();
+    if (this.claim.status === ClaimStatus.NEED_INFO) {
+      const request = this.infoRequests()[0];
+      if (request) {
+        const text = (request.reason || request.comments || '').trim();
+        if (text) {
+          return {
+            id: `need-info-${request.id}`,
+            source: 'insurance',
+            text,
+            createdAt: request.createdAt,
+            kind: 'NEED_INFO',
+          };
+        }
+      }
+      return notes.find((note) => note.kind === 'NEED_INFO' || note.kind === 'REQUEST_INFO') ?? notes[0] ?? null;
+    }
+    if (this.claim.status === ClaimStatus.REJECTED) {
+      return notes.find((note) => note.kind === 'REJECTED') ?? notes[0] ?? null;
+    }
+    return notes[0] ?? null;
+  }
+
+  historicalNotes(): Array<{ id: string; source: 'provider' | 'insurance'; text: string; createdAt: string; kind: string }> {
+    const latest = this.latestActionNote();
+    return this.sortedClaimNotes().filter((note) => {
+      if (!latest) return true;
+      if (note.id === latest.id) return false;
+      return note.text.trim() !== latest.text.trim() || note.createdAt !== latest.createdAt;
+    });
+  }
+
+  isNeedInfoNote(note: { kind: string }): boolean {
+    return note.kind === 'NEED_INFO' || note.kind === 'REQUEST_INFO';
   }
 
   claimNotes(): Array<{ id: string; source: 'provider' | 'insurance'; text: string; createdAt: string; kind: string }> {

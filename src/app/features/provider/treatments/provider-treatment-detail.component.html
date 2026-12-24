@@ -95,19 +95,23 @@
         <div class="hero-care-type">
           <span class="visit-status-kicker">Care type</span>
           @if (isOpen) {
-            @for (_ of [careTypeSelectKey]; track _) {
-              <select
-                class="form-control"
-                [ngModel]="careTypeSelectValue()"
-                [ngModelOptions]="{standalone: true}"
-                (ngModelChange)="promptCareSettingChange($event)"
-                [disabled]="saving"
-                aria-label="Care type"
-              >
-                @for (careType of careSettingTypes; track careType.id) {
-                  <option [value]="careType.id">{{ careType.name }}</option>
-                }
-              </select>
+            @if (careSettingTypes.length) {
+              @for (_ of [careTypeSelectKey]; track _) {
+                <select
+                  class="form-control"
+                  [ngModel]="careTypeSelectValue()"
+                  [ngModelOptions]="{standalone: true}"
+                  (ngModelChange)="promptCareSettingChange($event)"
+                  [disabled]="saving"
+                  aria-label="Care type"
+                >
+                  @for (careType of careSettingTypes; track careType.id) {
+                    <option [value]="careType.id">{{ careType.name }}</option>
+                  }
+                </select>
+              }
+            } @else {
+              <strong>{{ careSettingName() }}</strong>
             }
           } @else {
             <strong>{{ careSettingName() }}</strong>
@@ -376,7 +380,7 @@
         <section class="card work-card docs-card">
           <div class="card-kicker">Records</div>
           <h2>Visit files</h2>
-          <p class="empty-hint">Certificate, invoice, and receipt are required. Prescription and other files are optional.</p>
+          <p class="empty-hint">Certificate, invoice, and receipt are required as PDF or image. Prescription is the same. Other files may also be Word or text.</p>
           <div class="doc-slots">
             @for (slot of documentSlots; track slot.type) {
               <div class="doc-slot" [class.ready]="documentsForSlot(slot.type).length">
@@ -399,6 +403,7 @@
                     <input
                       [id]="'slot-' + slot.type"
                       type="file"
+                      [accept]="slot.accept"
                       (change)="onFilesSelected($event, slot.type)"
                       [disabled]="saving"
                     />
@@ -834,12 +839,12 @@
               </div>
               @if (hasInsuranceCoverage()) {
                 <div class="insurance">
-                  <span>Insurance pays {{ insuranceSharePct }}% · {{ careSettingName() }}</span>
+                  <span>Insurance pays</span>
                   <strong>{{ formatEtb(insurancePays) }}</strong>
                 </div>
               }
               <div class="patient">
-                <span>Patient pays {{ patientSharePct }}% · {{ careSettingName() }}</span>
+                <span>Patient pays</span>
                 <strong>{{ formatEtb(patientOwes) }}</strong>
               </div>
             </div>
@@ -865,10 +870,26 @@
             @if (estimation?.pools?.length) {
               <div class="pool-breakdown">
                 @for (pool of estimation!.pools!; track pool.benefitName) {
-                  <div class="pool-row">
-                    <span>{{ pool.benefitName }}</span>
-                    <strong>{{ formatEtb(pool.remainingBefore) }} → {{ formatEtb(pool.remainingAfter) }}</strong>
-                  </div>
+                  <article class="pool-card">
+                    <h4>{{ pool.benefitName }}</h4>
+                    <p class="pool-used">
+                      @if (poolSpend(pool) > 0.005) {
+                        This visit uses {{ formatEtb(poolSpend(pool)) }}
+                      } @else {
+                        This visit does not use this benefit
+                      }
+                    </p>
+                    <div class="pool-remain">
+                      <div>
+                        <span>Before visit</span>
+                        <strong>{{ formatEtb(pool.remainingBefore) }}</strong>
+                      </div>
+                      <div>
+                        <span>After visit</span>
+                        <strong>{{ formatEtb(pool.remainingAfter) }}</strong>
+                      </div>
+                    </div>
+                  </article>
                 }
               </div>
             }

@@ -52,9 +52,8 @@ export class ProviderClaimsComponent implements OnInit, OnDestroy {
   });
 
   readonly statusTabs: ClaimStatusTab[] = [
-    { status: ClaimStatus.DRAFT, label: 'Drafts' },
     { status: ClaimStatus.NEED_INFO, label: 'Need Info' },
-    { status: ClaimStatus.REJECTED, label: 'Returned' },
+    { status: ClaimStatus.REJECTED, label: 'Rejected' },
     { status: ClaimStatus.UNDER_REVIEW, label: 'Under Review' },
     { status: ClaimStatus.APPROVED, label: 'Approved' },
     { status: ClaimStatus.PAID, label: 'Paid' },
@@ -76,7 +75,7 @@ export class ProviderClaimsComponent implements OnInit, OnDestroy {
   pendingSubmitClaim: Claim | null = null;
   submitAmountScope = ClaimAmountScope.INSURANCE_ONLY;
   specificAmount: number | null = null;
-  activeStatus = ClaimStatus.DRAFT;
+  activeStatus = ClaimStatus.NEED_INFO;
   searchQuery = '';
   filterDateFrom = '';
   filterDateTo = '';
@@ -373,7 +372,9 @@ export class ProviderClaimsComponent implements OnInit, OnDestroy {
     }
     if (this.hasDateFilter()) return 'No claims found for this date range. Try different dates or clear the filter.';
     if (this.searchQuery.trim()) return 'Try a different claim number search.';
-    if (this.isDraftTab) return 'Draft claims are no longer used. Complete a visit to send a claim for review.';
+    if (this.activeStatus === ClaimStatus.UNDER_REVIEW) {
+      return 'Complete a visit to send a claim. Submitted claims appear here under review.';
+    }
     return `Claims with ${this.activeTabLabel().toLowerCase()} status will appear here.`;
   }
 
